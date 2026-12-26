@@ -481,7 +481,10 @@ fun DashboardScreen(
                             val currentAppName = status?.currentApp?.takeIf { it.isNotBlank() } ?: "Màn hình chính"
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(end = 8.dp)
                             ) {
                                 Text(
                                     text = stringResource(R.string.status_watching_app, currentAppName),
@@ -502,7 +505,9 @@ fun DashboardScreen(
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = JetBrainsMonoFamily
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
