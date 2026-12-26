@@ -67,9 +67,15 @@ class OverlayController(
 
             val tvCountdown = view.findViewById<TextView>(R.id.tvOverlayCountdown)
 
+            val dm = context.resources.displayMetrics
+            val screenWidth = dm.widthPixels
+            val targetWidth = (screenWidth * 0.72f).toInt()
+                .coerceAtLeast((520 * dm.density).toInt())
+                .coerceAtMost((screenWidth * 0.90f).toInt())
+
             // Non-focusable, non-touch-modal so kids stay in YouTube/Netflix without losing focus
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                targetWidth,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -79,7 +85,7 @@ class OverlayController(
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                y = 48
+                y = (32 * dm.density).toInt()
             }
 
             try {

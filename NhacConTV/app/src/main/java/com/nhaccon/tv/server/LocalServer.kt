@@ -227,6 +227,6 @@ class LocalServer(
 
     companion object {
         const val DEFAULT_PORT = 8686
-        const val APP_VERSION = "1.1.0"
+        const val APP_VERSION = "1.1.2"
     }
 }
