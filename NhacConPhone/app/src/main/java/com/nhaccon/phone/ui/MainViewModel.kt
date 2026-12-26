@@ -3,10 +3,13 @@ package com.nhaccon.phone.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nhaccon.phone.BuildConfig
 import com.nhaccon.phone.data.LimitRequest
 import com.nhaccon.phone.data.MessageRequest
 import com.nhaccon.phone.data.PairRequest
 import com.nhaccon.phone.data.PhonePrefs
+import com.nhaccon.phone.data.SettingsRequest
+import com.nhaccon.phone.data.TimerRequest
 import com.nhaccon.phone.data.TvApiClient
 import com.nhaccon.phone.data.TvApiService
 import com.nhaccon.phone.data.TvStatusResponse
@@ -27,6 +30,16 @@ enum class AppScreen {
     DASHBOARD
 }
 
+data class UpdateCheckState(
+    val isChecking: Boolean = false,
+    val statusMessage: String? = null,
+    val latestVersion: String? = null,
+    val releaseNotes: String? = null,
+    val downloadPageUrl: String? = null,
+    val hasNewerVersion: Boolean = false,
+    val isError: Boolean = false
+)
+
 data class PhoneUiState(
     val screen: AppScreen = AppScreen.CONNECT,
     val tvIp: String = "",
@@ -41,6 +54,15 @@ data class PhoneUiState(
     val connectionWarning: String? = null,
     val messageInput: String = "",
     val scheduleInput: String = "",
+    val dailyLimitInput: String = "120",
+    val reminderIntervalDraft: Int = 30,
+    val bedtimeEnabledDraft: Boolean = false,
+    val bedtimeStartDraft: String = "21:30",
+    val bedtimeEndDraft: String = "06:00",
+    val rulesInitializedFromTv: Boolean = false,
+    val githubRepo: String = "",
+    val currentVersion: String = BuildConfig.VERSION_NAME,
+    val updateState: UpdateCheckState = UpdateCheckState(),
     val feedbackBanner: String? = null,
     val isFeedbackError: Boolean = false
 )
@@ -55,7 +77,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             screen = if (prefs.isPaired) AppScreen.DASHBOARD else AppScreen.CONNECT,
             tvIp = prefs.tvIp,
             tvPort = prefs.tvPort.toString(),
-            scheduleInput = prefs.lastSchedule
+            scheduleInput = prefs.lastSchedule,
+            githubRepo = prefs.githubRepo
         )
     )
     val uiState: StateFlow<PhoneUiState> = _uiState.asStateFlow()
@@ -90,6 +113,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onScheduleChanged(value: String) {
         _uiState.update { it.copy(scheduleInput = value) }
         prefs.lastSchedule = value
+    }
+
+    fun onDailyLimitInputChanged(value: String) {
+        if (value.length <= 3 && value.all { it.isDigit() }) {
+            _uiState.update { it.copy(dailyLimitInput = value) }
+        }
+    }
+
+    fun onReminderIntervalChanged(minutes: Int) {
+        _uiState.update { it.copy(reminderIntervalDraft = minutes) }
+    }
+
+    fun onBedtimeEnabledChanged(enabled: Boolean) {
+        _uiState.update { it.copy(bedtimeEnabledDraft = enabled) }
+    }
+
+    fun onBedtimeStartChanged(value: String) {
+        if (value.length <= 5) _uiState.update { it.copy(bedtimeStartDraft = value) }
+    }
+
+    fun onBedtimeEndChanged(value: String) {
+        if (value.length <= 5) _uiState.update { it.copy(bedtimeEndDraft = value) }
+    }
+
+    fun onGithubRepoChanged(value: String) {
+        _uiState.update { it.copy(githubRepo = value) }
+        prefs.githubRepo = value
     }
 
     fun clearFeedback() {
@@ -135,15 +185,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 pairCode = "",
                                 screen = AppScreen.DASHBOARD,
                                 connectError = null,
+                                rulesInitializedFromTv = false,
                                 feedbackBanner = "Ghép nối TV thành công!",
                                 isFeedbackError = false
                             )
                         }
                         startPolling()
                     } else {
-                        _uiState.update {
-                            it.copy(isPairing = false, connectError = "TV không trả về mã xác thực.")
-                        }
+                        _uiState.update { it.copy(isPairing = false, connectError = "TV không trả về mã xác thực.") }
                     }
                 } else {
                     val errorText = when (response.code()) {
@@ -155,17 +204,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: IOException) {
                 _uiState.update {
-                    it.copy(
-                        isPairing = false,
-                        connectError = "Không tìm thấy TV tại $ip:$port. Kiểm tra cùng mạng Wi-Fi."
-                    )
+                    it.copy(isPairing = false, connectError = "Không tìm thấy TV tại $ip:$port. Kiểm tra cùng mạng Wi-Fi.")
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(
-                        isPairing = false,
-                        connectError = e.localizedMessage ?: "Lỗi kết nối không xác định."
-                    )
+                    it.copy(isPairing = false, connectError = e.localizedMessage ?: "Lỗi kết nối không xác định.")
                 }
             }
         }
@@ -198,13 +241,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         try {
             val response = service.getStatus("Bearer $token")
             if (response.isSuccessful && response.body() != null) {
-                _uiState.update {
-                    it.copy(
-                        status = response.body(),
-                        isConnected = true,
-                        connectionWarning = null,
-                        lastUpdatedLabel = currentTimeLabel()
-                    )
+                val body = response.body()!!
+                _uiState.update { state ->
+                    if (!state.rulesInitializedFromTv) {
+                        state.copy(
+                            status = body,
+                            isConnected = true,
+                            connectionWarning = null,
+                            lastUpdatedLabel = currentTimeLabel(),
+                            dailyLimitInput = body.limitMinutes.toString(),
+                            reminderIntervalDraft = body.reminderIntervalMinutes,
+                            bedtimeEnabledDraft = body.bedtimeEnabled,
+                            bedtimeStartDraft = body.bedtimeStart,
+                            bedtimeEndDraft = body.bedtimeEnd,
+                            rulesInitializedFromTv = true
+                        )
+                    } else {
+                        state.copy(
+                            status = body,
+                            isConnected = true,
+                            connectionWarning = null,
+                            lastUpdatedLabel = currentTimeLabel()
+                        )
+                    }
                 }
             } else if (response.code() == 401) {
                 stopPolling()
@@ -218,18 +277,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } else {
                 _uiState.update {
-                    it.copy(
-                        isConnected = false,
-                        connectionWarning = "TV phản hồi lỗi HTTP ${response.code()}"
-                    )
+                    it.copy(isConnected = false, connectionWarning = "TV phản hồi lỗi HTTP ${response.code()}")
                 }
             }
         } catch (_: IOException) {
             _uiState.update {
-                it.copy(
-                    isConnected = false,
-                    connectionWarning = "Không thể kết nối tới TV ${prefs.tvIp}:${prefs.tvPort}"
-                )
+                it.copy(isConnected = false, connectionWarning = "Không thể kết nối tới TV ${prefs.tvIp}:${prefs.tvPort}")
             }
         }
     }
@@ -240,15 +293,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isActionLoading = true) }
             try {
-                val response = service.updateLimit(
-                    authHeader = "Bearer $token",
-                    request = LimitRequest(addMinutes = minutes)
-                )
+                val response = service.updateLimit("Bearer $token", LimitRequest(addMinutes = minutes))
                 if (response.isSuccessful) {
+                    val updated = response.body()
                     _uiState.update {
                         it.copy(
                             isActionLoading = false,
-                            status = response.body() ?: it.status,
+                            status = updated ?: it.status,
+                            dailyLimitInput = updated?.limitMinutes?.toString() ?: it.dailyLimitInput,
                             isConnected = true,
                             connectionWarning = null,
                             feedbackBanner = "Đã cộng thêm $minutes phút xem TV.",
@@ -260,6 +312,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: IOException) {
                 showError("Không thể gửi lệnh tới TV. Vui lòng kiểm tra Wi-Fi.")
+            }
+        }
+    }
+
+    fun setSleepTimer(minutes: Int) {
+        val token = prefs.authToken
+        val service = apiService ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionLoading = true) }
+            try {
+                val response = service.setTimer("Bearer $token", TimerRequest(minutes = minutes))
+                if (response.isSuccessful) {
+                    val msg = if (minutes > 0) "Đã hẹn giờ khóa TV sau $minutes phút." else "Đã hủy hẹn giờ khóa TV."
+                    _uiState.update {
+                        it.copy(isActionLoading = false, status = response.body() ?: it.status, feedbackBanner = msg, isFeedbackError = false)
+                    }
+                } else {
+                    showError("Không thể đặt hẹn giờ (TV cần bản v1.1.0 trở lên).")
+                }
+            } catch (_: IOException) {
+                showError("Không thể gửi hẹn giờ tới TV.")
+            }
+        }
+    }
+
+    fun saveRulesToTv() {
+        val state = _uiState.value
+        val start = state.bedtimeStartDraft.trim()
+        val end = state.bedtimeEndDraft.trim()
+        if (state.bedtimeEnabledDraft && (!isValidHhMm(start) || !isValidHhMm(end))) {
+            showError("Giờ đi ngủ phải theo định dạng HH:mm (ví dụ 21:30 và 06:00).")
+            return
+        }
+        val token = prefs.authToken
+        val service = apiService ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isActionLoading = true) }
+            try {
+                val limitVal = state.dailyLimitInput.toIntOrNull()?.coerceIn(5, 720)
+                if (limitVal != null) {
+                    service.updateLimit("Bearer $token", LimitRequest(limitMinutes = limitVal))
+                }
+                val response = service.updateSettings(
+                    "Bearer $token",
+                    SettingsRequest(
+                        reminderIntervalMinutes = state.reminderIntervalDraft,
+                        bedtimeEnabled = state.bedtimeEnabledDraft,
+                        bedtimeStart = start,
+                        bedtimeEnd = end
+                    )
+                )
+                if (response.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isActionLoading = false,
+                            status = response.body() ?: it.status,
+                            feedbackBanner = "Đã lưu hạn mức, chu kỳ nhắc & giờ đi ngủ lên TV.",
+                            isFeedbackError = false
+                        )
+                    }
+                } else {
+                    showError("Không thể lưu cài đặt (TV cần bản v1.1.0 trở lên).")
+                }
+            } catch (_: IOException) {
+                showError("Không thể kết nối tới TV để lưu cài đặt.")
             }
         }
     }
@@ -276,10 +393,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isActionLoading = true) }
             try {
-                val response = service.sendMessage(
-                    authHeader = "Bearer $token",
-                    request = MessageRequest(message = msg, schedule = schedule)
-                )
+                val response = service.sendMessage("Bearer $token", MessageRequest(message = msg, schedule = schedule))
                 if (response.isSuccessful) {
                     _uiState.update {
                         it.copy(
@@ -328,6 +442,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun checkForUpdates() {
+        val slug = _uiState.value.githubRepo.trim().trim('/')
+        val parts = slug.split("/")
+        if (parts.size != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+            _uiState.update {
+                it.copy(
+                    updateState = UpdateCheckState(
+                        statusMessage = "Vui lòng nhập đúng định dạng chủ/tên-repo (VD: lehuyhung/nhac-con).",
+                        isError = true
+                    )
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(updateState = UpdateCheckState(isChecking = true, statusMessage = "Đang kiểm tra bản mới trên GitHub…"))
+            }
+            try {
+                val response = TvApiClient.githubUpdateApi.getLatestRelease(parts[0], parts[1])
+                if (response.isSuccessful && response.body() != null) {
+                    val release = response.body()!!
+                    val latestTag = release.tagName.trim().removePrefix("v").removePrefix("V")
+                    val current = _uiState.value.currentVersion.removePrefix("v").removePrefix("V")
+                    val isNewer = compareVersions(latestTag, current) > 0
+                    val url = release.htmlUrl.ifBlank { "https://github.com/$slug/releases" }
+
+                    _uiState.update {
+                        it.copy(
+                            updateState = UpdateCheckState(
+                                isChecking = false,
+                                latestVersion = latestTag,
+                                releaseNotes = release.body?.take(240)?.trim(),
+                                downloadPageUrl = url,
+                                hasNewerVersion = isNewer,
+                                statusMessage = if (isNewer) {
+                                    "Có bản mới v$latestTag! Bấm nút bên dưới để mở trang tải."
+                                } else {
+                                    "Bạn đang dùng phiên bản mới nhất (v$current)."
+                                },
+                                isError = false
+                            )
+                        )
+                    }
+                } else {
+                    val fallbackUrl = "https://github.com/$slug/actions"
+                    _uiState.update {
+                        it.copy(
+                            updateState = UpdateCheckState(
+                                isChecking = false,
+                                downloadPageUrl = fallbackUrl,
+                                statusMessage = if (response.code() == 404) {
+                                    "Chưa có Release gắn tag. Bạn có thể mở tab Actions để tải bản mới nhất."
+                                } else {
+                                    "Không thể kiểm tra cập nhật (HTTP ${response.code()})."
+                                },
+                                isError = response.code() != 404
+                            )
+                        )
+                    }
+                }
+            } catch (_: IOException) {
+                _uiState.update {
+                    it.copy(
+                        updateState = UpdateCheckState(
+                            isChecking = false,
+                            statusMessage = "Không có kết nối Internet để kiểm tra bản cập nhật.",
+                            isError = true
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     fun disconnectTv() {
         stopPolling()
         prefs.clearToken()
@@ -339,10 +529,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isConnected = false,
                 connectionWarning = null,
                 pairCode = "",
+                rulesInitializedFromTv = false,
                 feedbackBanner = null,
                 isFeedbackError = false
             )
         }
+    }
+
+    private fun isValidHhMm(value: String): Boolean {
+        val parts = value.split(":")
+        if (parts.size != 2) return false
+        val h = parts[0].toIntOrNull() ?: return false
+        val m = parts[1].toIntOrNull() ?: return false
+        return h in 0..23 && m in 0..59
+    }
+
+    private fun compareVersions(a: String, b: String): Int {
+        val pa = a.split(".").map { it.toIntOrNull() ?: 0 }
+        val pb = b.split(".").map { it.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(pa.size, pb.size)
+        for (i in 0 until maxLen) {
+            val va = pa.getOrElse(i) { 0 }
+            val vb = pb.getOrElse(i) { 0 }
+            if (va != vb) return va.compareTo(vb)
+        }
+        return 0
     }
 
     private fun showError(message: String) {
@@ -361,13 +572,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun currentTimeLabel(): String {
         val cal = Calendar.getInstance()
-        return String.format(
-            Locale.US,
-            "%02d:%02d:%02d",
-            cal.get(Calendar.HOUR_OF_DAY),
-            cal.get(Calendar.MINUTE),
-            cal.get(Calendar.SECOND)
-        )
+        return String.format(Locale.US, "%02d:%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), cal.get(Calendar.SECOND))
     }
 
     override fun onCleared() {

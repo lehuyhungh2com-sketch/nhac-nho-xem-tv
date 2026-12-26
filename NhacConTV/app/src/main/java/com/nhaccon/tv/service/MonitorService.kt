@@ -41,7 +41,12 @@ data class MonitorSnapshot(
     val currentApp: String = "Nhắc Con TV",
     val scheduleText: String = "",
     val pairCode: String = "------",
-    val pairRemainingSeconds: Long = 300L
+    val pairRemainingSeconds: Long = 300L,
+    val reminderIntervalMinutes: Int = PrefsManager.DEFAULT_REMINDER_INTERVAL,
+    val bedtimeEnabled: Boolean = false,
+    val bedtimeStart: String = PrefsManager.DEFAULT_BEDTIME_START,
+    val bedtimeEnd: String = PrefsManager.DEFAULT_BEDTIME_END,
+    val timerRemainingSeconds: Long = 0L
 )
 
 class MonitorService : Service() {
@@ -54,6 +59,7 @@ class MonitorService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var tickJob: Job? = null
     private var isDreaming: Boolean = false
+    private var bedtimeUnlockedTodayKey: Boolean = false
 
     private val dreamReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -75,6 +81,9 @@ class MonitorService : Service() {
             context = this,
             prefs = prefs,
             onUnlocked = {
+                if (prefs.isCurrentlyBedtime()) {
+                    bedtimeUnlockedTodayKey = true
+                }
                 pushSnapshot()
                 updateNotification()
             }
@@ -103,9 +112,7 @@ class MonitorService : Service() {
                 prefs.generateNewPairingCode()
                 pushSnapshot()
             }
-            ACTION_UPDATE_SCHEDULE -> {
-                pushSnapshot()
-            }
+            ACTION_UPDATE_SCHEDULE -> pushSnapshot()
         }
         return START_STICKY
     }
@@ -153,8 +160,9 @@ class MonitorService : Service() {
                     )
                     pushSnapshot()
                 },
-                onTriggerAlert = {
-                    overlayController.showRedAlert()
+                onTriggerAlert = { reason ->
+                    sendTvToHomeScreen()
+                    overlayController.showRedAlert(reason)
                     pushSnapshot()
                     updateNotification()
                 },
@@ -164,8 +172,26 @@ class MonitorService : Service() {
                     }
                     pushSnapshot()
                     updateNotification()
+                },
+                onSettingsUpdated = {
+                    if (!prefs.isCurrentlyBedtime()) {
+                        bedtimeUnlockedTodayKey = false
+                    }
+                    pushSnapshot()
+                    updateNotification()
                 }
             ).also { it.start() }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun sendTvToHomeScreen() {
+        try {
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            startActivity(homeIntent)
         } catch (_: Exception) {
         }
     }
@@ -178,20 +204,44 @@ class MonitorService : Service() {
                 delay(1_000L)
 
                 if (prefs.resetIfNewDay()) {
+                    bedtimeUnlockedTodayKey = false
                     overlayController.dismissRedAlert()
+                }
+
+                // Reset bedtime manual unlock flag once outside bedtime window
+                if (!prefs.isCurrentlyBedtime()) {
+                    bedtimeUnlockedTodayKey = false
                 }
 
                 val isScreenOn = powerManager.isInteractive
                 val isKeyguardLocked = keyguardManager.isKeyguardLocked
-                val shouldCount = isScreenOn && !isKeyguardLocked && !isDreaming && !prefs.isLocked
 
+                // Check countdown sleep timer expiration
+                val timerEnd = prefs.timerEndEpochMs
+                if (timerEnd > 0L && System.currentTimeMillis() >= timerEnd) {
+                    prefs.timerEndEpochMs = 0L
+                    if (!prefs.isLocked) {
+                        prefs.isLocked = true
+                        sendTvToHomeScreen()
+                        overlayController.showRedAlert(getString(R.string.red_alert_timer))
+                    }
+                }
+
+                // Check bedtime window auto-lock
+                if (isScreenOn && prefs.isCurrentlyBedtime() && !prefs.isLocked && !bedtimeUnlockedTodayKey) {
+                    prefs.isLocked = true
+                    sendTvToHomeScreen()
+                    overlayController.showRedAlert(getString(R.string.red_alert_bedtime))
+                }
+
+                val shouldCount = isScreenOn && !isKeyguardLocked && !isDreaming && !prefs.isLocked
                 if (shouldCount) {
                     prefs.usedSeconds = prefs.usedSeconds + 1
                     val usedMin = prefs.usedMinutes
                     val limitMin = prefs.limitMinutes
+                    val interval = prefs.reminderIntervalMinutes.coerceAtLeast(5)
 
-                    // Check every 30-minute milestone reminder
-                    if (usedMin > 0 && usedMin < limitMin && usedMin % REMINDER_INTERVAL_MIN == 0) {
+                    if (usedMin > 0 && usedMin < limitMin && usedMin % interval == 0) {
                         val lastMilestone = prefs.lastReminderMilestone
                         if (usedMin > lastMilestone) {
                             prefs.lastReminderMilestone = usedMin
@@ -204,9 +254,9 @@ class MonitorService : Service() {
                         }
                     }
 
-                    // Auto trigger Red Alert when limit reached
                     if (usedMin >= limitMin && !prefs.isLocked) {
                         prefs.isLocked = true
+                        sendTvToHomeScreen()
                         overlayController.showRedAlert()
                     }
                 }
@@ -231,7 +281,12 @@ class MonitorService : Service() {
             currentApp = currentApp,
             scheduleText = prefs.scheduleText,
             pairCode = prefs.getCurrentPairingCode(),
-            pairRemainingSeconds = prefs.getPairingRemainingSeconds()
+            pairRemainingSeconds = prefs.getPairingRemainingSeconds(),
+            reminderIntervalMinutes = prefs.reminderIntervalMinutes,
+            bedtimeEnabled = prefs.bedtimeEnabled,
+            bedtimeStart = prefs.bedtimeStart,
+            bedtimeEnd = prefs.bedtimeEnd,
+            timerRemainingSeconds = prefs.getTimerRemainingSeconds()
         )
     }
 
@@ -271,7 +326,6 @@ class MonitorService : Service() {
     companion object {
         private const val CHANNEL_ID = "nhac_con_tv_monitor"
         private const val NOTIFICATION_ID = 1001
-        private const val REMINDER_INTERVAL_MIN = 30
 
         const val ACTION_REFRESH_PAIR = "com.nhaccon.tv.ACTION_REFRESH_PAIR"
         const val ACTION_UPDATE_SCHEDULE = "com.nhaccon.tv.ACTION_UPDATE_SCHEDULE"

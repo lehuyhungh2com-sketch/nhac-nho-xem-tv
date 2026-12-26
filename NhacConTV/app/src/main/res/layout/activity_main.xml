@@ -183,10 +183,20 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:ellipsize="end"
-                android:maxLines="3"
+                android:maxLines="2"
                 android:text="@string/default_schedule"
                 android:textColor="@color/tv_text_primary"
-                android:textSize="17sp" />
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/tvRulesSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Nhắc mỗi 30 phút • Giờ đi ngủ: Tắt"
+                android:textColor="@color/tv_accent_amber"
+                android:textSize="14sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
@@ -301,16 +311,16 @@
         android:id="@+id/permissionRow"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="14dp"
         android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@+id/tvCopyrightFooter"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
         <Button
             android:id="@+id/btnGrantOverlay"
             android:layout_width="0dp"
-            android:layout_height="56dp"
+            android:layout_height="52dp"
             android:layout_marginEnd="10dp"
             android:layout_weight="1"
             android:background="@drawable/selector_tv_button"
@@ -318,13 +328,13 @@
             android:text="@string/btn_grant_overlay"
             android:textAllCaps="false"
             android:textColor="@color/tv_text_primary"
-            android:textSize="15sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnGrantUsage"
             android:layout_width="0dp"
-            android:layout_height="56dp"
+            android:layout_height="52dp"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:background="@drawable/selector_tv_button"
@@ -332,8 +342,21 @@
             android:text="@string/btn_grant_usage"
             android:textAllCaps="false"
             android:textColor="@color/tv_text_primary"
-            android:textSize="15sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvCopyrightFooter"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="v1.1.0 • Bản quyền: Lê Huy Hùng - Trường THCS Lê Hữu Lập (Hậu Lộc - Thanh Hóa). Tel: 0919709286"
+        android:textColor="@color/tv_text_secondary"
+        android:textSize="12sp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

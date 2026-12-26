@@ -121,6 +121,21 @@ class MainActivity : AppCompatActivity() {
                     val sec = state.pairRemainingSeconds % 60L
                     binding.tvPairCountdown.text =
                         String.format(Locale.US, "Hết hạn sau: %02d:%02d", min, sec)
+
+                    val bedtimeText = if (state.bedtimeEnabled) {
+                        "Giờ ngủ: ${state.bedtimeStart}–${state.bedtimeEnd}"
+                    } else {
+                        "Giờ ngủ: Tắt"
+                    }
+                    val timerText = if (state.timerRemainingSeconds > 0L) {
+                        val tm = state.timerRemainingSeconds / 60L
+                        val ts = state.timerRemainingSeconds % 60L
+                        String.format(Locale.US, " • Hẹn tắt: %02d:%02d", tm, ts)
+                    } else {
+                        ""
+                    }
+                    binding.tvRulesSummary.text =
+                        "Nhắc mỗi ${state.reminderIntervalMinutes} phút • $bedtimeText$timerText"
                 }
             }
         }

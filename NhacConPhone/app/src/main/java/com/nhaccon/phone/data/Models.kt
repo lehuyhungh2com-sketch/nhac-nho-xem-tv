@@ -16,7 +16,13 @@ data class TvStatusResponse(
     @SerializedName("limitMinutes") val limitMinutes: Int = 120,
     @SerializedName("remainingMinutes") val remainingMinutes: Int = 120,
     @SerializedName("isLocked") val isLocked: Boolean = false,
-    @SerializedName("currentApp") val currentApp: String = ""
+    @SerializedName("currentApp") val currentApp: String = "",
+    @SerializedName("reminderIntervalMinutes") val reminderIntervalMinutes: Int = 30,
+    @SerializedName("bedtimeEnabled") val bedtimeEnabled: Boolean = false,
+    @SerializedName("bedtimeStart") val bedtimeStart: String = "21:30",
+    @SerializedName("bedtimeEnd") val bedtimeEnd: String = "06:00",
+    @SerializedName("timerRemainingSeconds") val timerRemainingSeconds: Long = 0L,
+    @SerializedName("appVersion") val appVersion: String = "1.1.0"
 )
 
 data class MessageRequest(
@@ -29,8 +35,26 @@ data class LimitRequest(
     @SerializedName("addMinutes") val addMinutes: Int? = null
 )
 
+data class SettingsRequest(
+    @SerializedName("reminderIntervalMinutes") val reminderIntervalMinutes: Int? = null,
+    @SerializedName("bedtimeEnabled") val bedtimeEnabled: Boolean? = null,
+    @SerializedName("bedtimeStart") val bedtimeStart: String? = null,
+    @SerializedName("bedtimeEnd") val bedtimeEnd: String? = null
+)
+
+data class TimerRequest(
+    @SerializedName("minutes") val minutes: Int
+)
+
 data class SimpleResponse(
     @SerializedName("ok") val ok: Boolean = true,
     @SerializedName("message") val message: String? = null,
     @SerializedName("error") val error: String? = null
+)
+
+data class GitHubReleaseResponse(
+    @SerializedName("tag_name") val tagName: String = "",
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("body") val body: String? = null,
+    @SerializedName("html_url") val htmlUrl: String = ""
 )

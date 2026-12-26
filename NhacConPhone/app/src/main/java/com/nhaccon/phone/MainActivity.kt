@@ -59,7 +59,9 @@ class MainActivity : ComponentActivity() {
                                 onIpChanged = viewModel::onIpChanged,
                                 onPortChanged = viewModel::onPortChanged,
                                 onPairCodeChanged = viewModel::onPairCodeChanged,
-                                onConnectClick = viewModel::pairWithTv
+                                onConnectClick = viewModel::pairWithTv,
+                                onGithubRepoChanged = viewModel::onGithubRepoChanged,
+                                onCheckUpdateClick = viewModel::checkForUpdates
                             )
                             AppScreen.DASHBOARD -> {
                                 BackHandler { viewModel.disconnectTv() }
@@ -68,10 +70,19 @@ class MainActivity : ComponentActivity() {
                                     onRefreshClick = viewModel::refreshStatusNow,
                                     onDisconnectClick = viewModel::disconnectTv,
                                     onAddMinutes = viewModel::addMinutes,
+                                    onSetTimer = viewModel::setSleepTimer,
+                                    onDailyLimitChanged = viewModel::onDailyLimitInputChanged,
+                                    onReminderIntervalChanged = viewModel::onReminderIntervalChanged,
+                                    onBedtimeEnabledChanged = viewModel::onBedtimeEnabledChanged,
+                                    onBedtimeStartChanged = viewModel::onBedtimeStartChanged,
+                                    onBedtimeEndChanged = viewModel::onBedtimeEndChanged,
+                                    onSaveRulesClick = viewModel::saveRulesToTv,
                                     onMessageChanged = viewModel::onMessageChanged,
                                     onScheduleChanged = viewModel::onScheduleChanged,
                                     onSendMessageClick = viewModel::sendMessage,
                                     onTriggerAlertConfirm = viewModel::triggerRedAlert,
+                                    onGithubRepoChanged = viewModel::onGithubRepoChanged,
+                                    onCheckUpdateClick = viewModel::checkForUpdates,
                                     onDismissFeedback = viewModel::clearFeedback
                                 )
                             }

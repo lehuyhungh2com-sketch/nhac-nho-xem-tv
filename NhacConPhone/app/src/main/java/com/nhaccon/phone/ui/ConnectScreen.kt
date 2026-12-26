@@ -53,6 +53,8 @@ fun ConnectScreen(
     onPortChanged: (String) -> Unit,
     onPairCodeChanged: (String) -> Unit,
     onConnectClick: () -> Unit,
+    onGithubRepoChanged: (String) -> Unit,
+    onCheckUpdateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -263,6 +265,15 @@ fun ConnectScreen(
                         Text(text = stringResource(R.string.hint_step_3), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                UpdateCheckerCard(
+                    currentVersion = uiState.currentVersion,
+                    githubRepo = uiState.githubRepo,
+                    updateState = uiState.updateState,
+                    onGithubRepoChanged = onGithubRepoChanged,
+                    onCheckUpdateClick = onCheckUpdateClick
+                )
+
+                CopyrightFooter()
             }
         }
     }

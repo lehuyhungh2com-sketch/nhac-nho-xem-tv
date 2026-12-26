@@ -49,4 +49,14 @@
     <string name="ext_60">+1 giờ</string>
     <string name="label_last_update">Cập nhật tự động mỗi 5 giây</string>
     <string name="label_usage_percent">%1$d%% hạn mức</string>
+    <string name="copyright_footer">Bản quyền: Lê Huy Hùng - Trường THCS Lê Hữu Lập (Hậu Lộc - Thanh Hóa). Tel: 0919709286</string>
+    <string name="section_timer">Hẹn giờ khóa TV</string>
+    <string name="section_rules">Hạn mức, Chu kỳ nhắc &amp; Giờ đi ngủ</string>
+    <string name="section_update">Cập nhật phiên bản</string>
+    <string name="label_github_repo">Kho GitHub (chủ/tên-repo)</string>
+    <string name="placeholder_github_repo">VD: lehuyhung/nhac-con</string>
+    <string name="action_check_update">Kiểm tra cập nhật</string>
+    <string name="action_open_download">Mở trang tải bản mới</string>
+    <string name="action_save_rules">Lưu cài đặt lên TV</string>
+    <string name="action_cancel_timer">Hủy hẹn giờ</string>
 </resources>

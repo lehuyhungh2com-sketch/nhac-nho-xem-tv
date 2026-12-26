@@ -78,10 +78,19 @@ fun DashboardScreen(
     onRefreshClick: () -> Unit,
     onDisconnectClick: () -> Unit,
     onAddMinutes: (Int) -> Unit,
+    onSetTimer: (Int) -> Unit,
+    onDailyLimitChanged: (String) -> Unit,
+    onReminderIntervalChanged: (Int) -> Unit,
+    onBedtimeEnabledChanged: (Boolean) -> Unit,
+    onBedtimeStartChanged: (String) -> Unit,
+    onBedtimeEndChanged: (String) -> Unit,
+    onSaveRulesClick: () -> Unit,
     onMessageChanged: (String) -> Unit,
     onScheduleChanged: (String) -> Unit,
     onSendMessageClick: () -> Unit,
     onTriggerAlertConfirm: () -> Unit,
+    onGithubRepoChanged: (String) -> Unit,
+    onCheckUpdateClick: () -> Unit,
     onDismissFeedback: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -451,6 +460,37 @@ fun DashboardScreen(
                     }
                 }
             }
+
+            SleepTimerCard(
+                timerRemainingSeconds = status?.timerRemainingSeconds ?: 0L,
+                isLoading = uiState.isActionLoading,
+                onSetTimer = onSetTimer
+            )
+
+            RulesSettingsCard(
+                dailyLimitInput = uiState.dailyLimitInput,
+                reminderInterval = uiState.reminderIntervalDraft,
+                bedtimeEnabled = uiState.bedtimeEnabledDraft,
+                bedtimeStart = uiState.bedtimeStartDraft,
+                bedtimeEnd = uiState.bedtimeEndDraft,
+                isLoading = uiState.isActionLoading,
+                onDailyLimitChanged = onDailyLimitChanged,
+                onReminderIntervalChanged = onReminderIntervalChanged,
+                onBedtimeEnabledChanged = onBedtimeEnabledChanged,
+                onBedtimeStartChanged = onBedtimeStartChanged,
+                onBedtimeEndChanged = onBedtimeEndChanged,
+                onSaveClick = onSaveRulesClick
+            )
+
+            UpdateCheckerCard(
+                currentVersion = uiState.currentVersion,
+                githubRepo = uiState.githubRepo,
+                updateState = uiState.updateState,
+                onGithubRepoChanged = onGithubRepoChanged,
+                onCheckUpdateClick = onCheckUpdateClick
+            )
+
+            CopyrightFooter()
 
             Spacer(modifier = Modifier.height(16.dp))
         }

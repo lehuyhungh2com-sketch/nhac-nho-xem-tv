@@ -7,13 +7,26 @@ import fi.iki.elonen.NanoHTTPD
 data class PairRequestBody(val code: String? = null)
 data class MessageRequestBody(val message: String? = null, val schedule: String? = null)
 data class LimitRequestBody(val limitMinutes: Int? = null, val addMinutes: Int? = null)
+data class SettingsRequestBody(
+    val reminderIntervalMinutes: Int? = null,
+    val bedtimeEnabled: Boolean? = null,
+    val bedtimeStart: String? = null,
+    val bedtimeEnd: String? = null
+)
+data class TimerRequestBody(val minutes: Int? = null)
 
 data class StatusJson(
     val usedMinutes: Int,
     val limitMinutes: Int,
     val remainingMinutes: Int,
     val isLocked: Boolean,
-    val currentApp: String
+    val currentApp: String,
+    val reminderIntervalMinutes: Int,
+    val bedtimeEnabled: Boolean,
+    val bedtimeStart: String,
+    val bedtimeEnd: String,
+    val timerRemainingSeconds: Long,
+    val appVersion: String = APP_VERSION
 )
 
 class LocalServer(
@@ -21,8 +34,9 @@ class LocalServer(
     private val prefs: PrefsManager,
     private val currentAppProvider: () -> String,
     private val onShowMessage: (message: String, schedule: String?) -> Unit,
-    private val onTriggerAlert: () -> Unit,
-    private val onLimitUpdated: () -> Unit
+    private val onTriggerAlert: (reason: String?) -> Unit,
+    private val onLimitUpdated: () -> Unit,
+    private val onSettingsUpdated: () -> Unit
 ) : NanoHTTPD("0.0.0.0", port) {
 
     private val gson = Gson()
@@ -45,6 +59,12 @@ class LocalServer(
                 }
                 method == Method.POST && uri == "/limit" -> {
                     requireAuth(session) ?: handleLimit(session)
+                }
+                method == Method.POST && uri == "/settings" -> {
+                    requireAuth(session) ?: handleSettings(session)
+                }
+                method == Method.POST && uri == "/timer" -> {
+                    requireAuth(session) ?: handleTimer(session)
                 }
                 else -> jsonResponse(Response.Status.NOT_FOUND, mapOf("error" to "Không tìm thấy endpoint"))
             }
@@ -93,7 +113,13 @@ class LocalServer(
             limitMinutes = prefs.limitMinutes,
             remainingMinutes = prefs.remainingMinutes,
             isLocked = prefs.isLocked,
-            currentApp = currentAppProvider()
+            currentApp = currentAppProvider(),
+            reminderIntervalMinutes = prefs.reminderIntervalMinutes,
+            bedtimeEnabled = prefs.bedtimeEnabled,
+            bedtimeStart = prefs.bedtimeStart,
+            bedtimeEnd = prefs.bedtimeEnd,
+            timerRemainingSeconds = prefs.getTimerRemainingSeconds(),
+            appVersion = APP_VERSION
         )
         return jsonResponse(Response.Status.OK, payload)
     }
@@ -115,7 +141,7 @@ class LocalServer(
 
     private fun handleAlert(): Response {
         prefs.isLocked = true
-        onTriggerAlert()
+        onTriggerAlert(null)
         return jsonResponse(Response.Status.OK, mapOf("ok" to true, "message" to "Đã bật Cảnh báo đỏ"))
     }
 
@@ -132,11 +158,52 @@ class LocalServer(
             )
         }
         prefs.limitMinutes = newLimit
-        if (prefs.limitMinutes > prefs.usedMinutes && prefs.isLocked) {
+        if (prefs.limitMinutes > prefs.usedMinutes && prefs.isLocked && !prefs.isCurrentlyBedtime()) {
             prefs.isLocked = false
         }
         onLimitUpdated()
         return handleStatus()
+    }
+
+    private fun handleSettings(session: IHTTPSession): Response {
+        val bodyStr = readBody(session)
+        val req = gson.fromJson(bodyStr, SettingsRequestBody::class.java)
+        req?.reminderIntervalMinutes?.let {
+            if (it in 5..120) prefs.reminderIntervalMinutes = it
+        }
+        req?.bedtimeEnabled?.let { prefs.bedtimeEnabled = it }
+        req?.bedtimeStart?.takeIf { isValidHhMm(it) }?.let { prefs.bedtimeStart = it }
+        req?.bedtimeEnd?.takeIf { isValidHhMm(it) }?.let { prefs.bedtimeEnd = it }
+
+        if (!prefs.isCurrentlyBedtime() && prefs.isLocked && prefs.limitMinutes > prefs.usedMinutes && prefs.getTimerRemainingSeconds() == 0L) {
+            // Keep locked only if user manually locked; settings change itself refreshes UI
+        }
+        onSettingsUpdated()
+        return handleStatus()
+    }
+
+    private fun handleTimer(session: IHTTPSession): Response {
+        val bodyStr = readBody(session)
+        val req = gson.fromJson(bodyStr, TimerRequestBody::class.java)
+        val minutes = req?.minutes ?: return jsonResponse(
+            Response.Status.BAD_REQUEST,
+            mapOf("error" to "Thiếu trường minutes")
+        )
+        if (minutes <= 0) {
+            prefs.timerEndEpochMs = 0L
+        } else {
+            prefs.timerEndEpochMs = System.currentTimeMillis() + minutes.coerceAtMost(240) * 60_000L
+        }
+        onSettingsUpdated()
+        return handleStatus()
+    }
+
+    private fun isValidHhMm(value: String): Boolean {
+        val parts = value.trim().split(":")
+        if (parts.size != 2) return false
+        val h = parts[0].toIntOrNull() ?: return false
+        val m = parts[1].toIntOrNull() ?: return false
+        return h in 0..23 && m in 0..59
     }
 
     private fun requireAuth(session: IHTTPSession): Response? {
@@ -160,5 +227,6 @@ class LocalServer(
 
     companion object {
         const val DEFAULT_PORT = 8686
+        const val APP_VERSION = "1.1.0"
     }
 }

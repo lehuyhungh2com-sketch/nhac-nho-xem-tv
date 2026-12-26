@@ -84,6 +84,55 @@ class PrefsManager(context: Context) {
         get() = prefs.getString(KEY_SCHEDULE_TEXT, "") ?: ""
         set(value) = prefs.edit().putString(KEY_SCHEDULE_TEXT, value.trim()).apply()
 
+    var reminderIntervalMinutes: Int
+        get() = prefs.getInt(KEY_REMINDER_INTERVAL, DEFAULT_REMINDER_INTERVAL)
+        set(value) = prefs.edit().putInt(KEY_REMINDER_INTERVAL, value.coerceIn(5, 120)).apply()
+
+    var bedtimeEnabled: Boolean
+        get() = prefs.getBoolean(KEY_BEDTIME_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_BEDTIME_ENABLED, value).apply()
+
+    var bedtimeStart: String
+        get() = prefs.getString(KEY_BEDTIME_START, DEFAULT_BEDTIME_START) ?: DEFAULT_BEDTIME_START
+        set(value) = prefs.edit().putString(KEY_BEDTIME_START, value.trim()).apply()
+
+    var bedtimeEnd: String
+        get() = prefs.getString(KEY_BEDTIME_END, DEFAULT_BEDTIME_END) ?: DEFAULT_BEDTIME_END
+        set(value) = prefs.edit().putString(KEY_BEDTIME_END, value.trim()).apply()
+
+    var timerEndEpochMs: Long
+        get() = prefs.getLong(KEY_TIMER_END_MS, 0L)
+        set(value) = prefs.edit().putLong(KEY_TIMER_END_MS, value.coerceAtLeast(0L)).apply()
+
+    fun getTimerRemainingSeconds(): Long {
+        val end = timerEndEpochMs
+        if (end <= 0L) return 0L
+        return ((end - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+    }
+
+    fun isCurrentlyBedtime(): Boolean {
+        if (!bedtimeEnabled) return false
+        val startMin = parseHhMmToMinutes(bedtimeStart) ?: return false
+        val endMin = parseHhMmToMinutes(bedtimeEnd) ?: return false
+        val cal = java.util.Calendar.getInstance()
+        val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        return if (startMin <= endMin) {
+            nowMin in startMin until endMin
+        } else {
+            // Crosses midnight (e.g., 21:30 to 06:00)
+            nowMin >= startMin || nowMin < endMin
+        }
+    }
+
+    private fun parseHhMmToMinutes(value: String): Int? {
+        val parts = value.split(":")
+        if (parts.size != 2) return null
+        val h = parts[0].toIntOrNull() ?: return null
+        val m = parts[1].toIntOrNull() ?: return null
+        if (h !in 0..23 || m !in 0..59) return null
+        return h * 60 + m
+    }
+
     @Synchronized
     fun generateNewPairingCode(): Pair<String, Long> {
         val codeInt = secureRandom.nextInt(1_000_000)
@@ -178,8 +227,16 @@ class PrefsManager(context: Context) {
         private const val KEY_PAIR_EXPIRES_AT = "pair_expires_at"
         private const val KEY_PAIR_FAILED_ATTEMPTS = "pair_failed_attempts"
         private const val KEY_AUTH_TOKENS = "auth_tokens"
+        private const val KEY_REMINDER_INTERVAL = "reminder_interval_min"
+        private const val KEY_BEDTIME_ENABLED = "bedtime_enabled"
+        private const val KEY_BEDTIME_START = "bedtime_start"
+        private const val KEY_BEDTIME_END = "bedtime_end"
+        private const val KEY_TIMER_END_MS = "timer_end_ms"
 
         const val DEFAULT_LIMIT_MINUTES = 120
+        const val DEFAULT_REMINDER_INTERVAL = 30
+        const val DEFAULT_BEDTIME_START = "21:30"
+        const val DEFAULT_BEDTIME_END = "06:00"
         const val PAIRING_TTL_MS = 5 * 60 * 1000L
         const val MAX_PAIR_ATTEMPTS = 5
     }

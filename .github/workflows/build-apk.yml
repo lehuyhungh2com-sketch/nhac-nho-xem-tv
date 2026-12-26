@@ -3,9 +3,13 @@ name: Build NhacCon APKs
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apks:
@@ -34,14 +38,31 @@ jobs:
         working-directory: NhacConPhone
         run: gradle assembleDebug --no-daemon
 
+      - name: Copy APKs with friendly names
+        run: |
+          cp NhacConTV/app/build/outputs/apk/debug/app-debug.apk NhacConTV-debug.apk
+          cp NhacConPhone/app/build/outputs/apk/debug/app-debug.apk NhacConPhone-debug.apk
+
       - name: Upload NhacConTV-debug.apk
         uses: actions/upload-artifact@v4
         with:
           name: NhacConTV-debug.apk
-          path: NhacConTV/app/build/outputs/apk/debug/app-debug.apk
+          path: NhacConTV-debug.apk
 
       - name: Upload NhacConPhone-debug.apk
         uses: actions/upload-artifact@v4
         with:
           name: NhacConPhone-debug.apk
-          path: NhacConPhone/app/build/outputs/apk/debug/app-debug.apk
+          path: NhacConPhone-debug.apk
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            NhacConTV-debug.apk \
+            NhacConPhone-debug.apk \
+            --title "Nhắc Con ${GITHUB_REF_NAME}" \
+            --notes "Phiên bản ${GITHUB_REF_NAME} - Bản quyền: Lê Huy Hùng - Trường THCS Lê Hữu Lập (Hậu Lộc - Thanh Hóa). Tel: 0919709286" \
+            --latest

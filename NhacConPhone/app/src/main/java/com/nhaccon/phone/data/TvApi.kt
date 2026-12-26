@@ -9,6 +9,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
 interface TvApiService {
@@ -34,6 +35,26 @@ interface TvApiService {
         @Header("Authorization") authHeader: String,
         @Body request: LimitRequest
     ): Response<TvStatusResponse>
+
+    @POST("settings")
+    suspend fun updateSettings(
+        @Header("Authorization") authHeader: String,
+        @Body request: SettingsRequest
+    ): Response<TvStatusResponse>
+
+    @POST("timer")
+    suspend fun setTimer(
+        @Header("Authorization") authHeader: String,
+        @Body request: TimerRequest
+    ): Response<TvStatusResponse>
+}
+
+interface GitHubUpdateApi {
+    @GET("repos/{owner}/{repo}/releases/latest")
+    suspend fun getLatestRelease(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubReleaseResponse>
 }
 
 object TvApiClient {
@@ -56,5 +77,14 @@ object TvApiClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(TvApiService::class.java)
+    }
+
+    val githubUpdateApi: GitHubUpdateApi by lazy {
+        Retrofit.Builder()
+            .baseUrl("https://api.github.com/")
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(GitHubUpdateApi::class.java)
     }
 }

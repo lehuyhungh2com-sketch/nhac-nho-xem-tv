@@ -101,14 +101,22 @@ class OverlayController(
         }
     }
 
-    fun showRedAlert() {
+    fun showRedAlert(alertMessage: String? = null) {
         mainHandler.post {
             if (!canDrawOverlays()) return@post
             dismissReminderInternal()
-            if (redAlertView != null) return@post
+            if (redAlertView != null) {
+                if (!alertMessage.isNullOrBlank()) {
+                    redAlertView?.findViewById<TextView>(R.id.tvRedAlertMessage)?.text = alertMessage
+                }
+                return@post
+            }
 
             val inflater = LayoutInflater.from(context)
             val view = inflater.inflate(R.layout.overlay_red_alert, null)
+            if (!alertMessage.isNullOrBlank()) {
+                view.findViewById<TextView>(R.id.tvRedAlertMessage).text = alertMessage
+            }
 
             val tvCountdown = view.findViewById<TextView>(R.id.tvRedAlertCountdown)
             val etPin = view.findViewById<EditText>(R.id.etUnlockPin)

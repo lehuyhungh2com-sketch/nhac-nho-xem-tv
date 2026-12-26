@@ -80,10 +80,19 @@ fun DashboardScreen(
     onRefreshClick: () -> Unit,
     onDisconnectClick: () -> Unit,
     onAddMinutes: (Int) -> Unit,
+    onSetTimer: (Int) -> Unit,
+    onDailyLimitChanged: (String) -> Unit,
+    onReminderIntervalChanged: (Int) -> Unit,
+    onBedtimeEnabledChanged: (Boolean) -> Unit,
+    onBedtimeStartChanged: (String) -> Unit,
+    onBedtimeEndChanged: (String) -> Unit,
+    onSaveRulesClick: () -> Unit,
     onMessageChanged: (String) -> Unit,
     onScheduleChanged: (String) -> Unit,
     onSendMessageClick: () -> Unit,
     onTriggerAlertConfirm: () -> Unit,
+    onGithubRepoChanged: (String) -> Unit,
+    onCheckUpdateClick: () -> Unit,
     onDismissFeedback: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -653,6 +662,41 @@ fun DashboardScreen(
                         }
                     }
                 }
+
+                // SLEEP TIMER CARD
+                SleepTimerCard(
+                    timerRemainingSeconds = status?.timerRemainingSeconds ?: 0L,
+                    isLoading = uiState.isActionLoading,
+                    onSetTimer = onSetTimer
+                )
+
+                // DAILY LIMIT, REMINDER INTERVAL & BEDTIME CARD
+                RulesSettingsCard(
+                    dailyLimitInput = uiState.dailyLimitInput,
+                    reminderInterval = uiState.reminderIntervalDraft,
+                    bedtimeEnabled = uiState.bedtimeEnabledDraft,
+                    bedtimeStart = uiState.bedtimeStartDraft,
+                    bedtimeEnd = uiState.bedtimeEndDraft,
+                    isLoading = uiState.isActionLoading,
+                    onDailyLimitChanged = onDailyLimitChanged,
+                    onReminderIntervalChanged = onReminderIntervalChanged,
+                    onBedtimeEnabledChanged = onBedtimeEnabledChanged,
+                    onBedtimeStartChanged = onBedtimeStartChanged,
+                    onBedtimeEndChanged = onBedtimeEndChanged,
+                    onSaveClick = onSaveRulesClick
+                )
+
+                // UPDATE CHECKER CARD
+                UpdateCheckerCard(
+                    currentVersion = uiState.currentVersion,
+                    githubRepo = uiState.githubRepo,
+                    updateState = uiState.updateState,
+                    onGithubRepoChanged = onGithubRepoChanged,
+                    onCheckUpdateClick = onCheckUpdateClick
+                )
+
+                // AUTHOR COPYRIGHT FOOTER
+                CopyrightFooter()
 
                 Spacer(modifier = Modifier.height(20.dp))
             }

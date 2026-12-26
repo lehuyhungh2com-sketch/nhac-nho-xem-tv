@@ -60,6 +60,8 @@ fun ConnectScreen(
     onPortChanged: (String) -> Unit,
     onPairCodeChanged: (String) -> Unit,
     onConnectClick: () -> Unit,
+    onGithubRepoChanged: (String) -> Unit,
+    onCheckUpdateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -358,6 +360,16 @@ fun ConnectScreen(
                         )
                     }
                 }
+
+                UpdateCheckerCard(
+                    currentVersion = uiState.currentVersion,
+                    githubRepo = uiState.githubRepo,
+                    updateState = uiState.updateState,
+                    onGithubRepoChanged = onGithubRepoChanged,
+                    onCheckUpdateClick = onCheckUpdateClick
+                )
+
+                CopyrightFooter()
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
