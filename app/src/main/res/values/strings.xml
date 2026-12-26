@@ -59,6 +59,10 @@
     <string name="label_last_update">Cập nhật tự động mỗi 5 giây</string>
     <string name="label_usage_percent">%1$d%% hạn mức</string>
     <string name="copyright_footer">Bản quyền: Lê Huy Hùng - Trường THCS Lê Hữu Lập (Hậu Lộc - Thanh Hóa). Tel: 0919709286</string>
+    <string name="copyright_author">Bản quyền: Lê Huy Hùng</string>
+    <string name="copyright_school">Trường THCS Lê Hữu Lập</string>
+    <string name="copyright_location">Hậu Lộc – Thanh Hóa</string>
+    <string name="copyright_phone">Tel: 0919709286</string>
     <string name="section_timer">Hẹn giờ khóa TV</string>
     <string name="section_rules">Hạn mức, Chu kỳ nhắc &amp; Giờ đi ngủ</string>
     <string name="section_update">Cập nhật phiên bản</string>
