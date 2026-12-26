@@ -4,6 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.data.LgClientCallbacks
+import com.example.data.LgConnectionStatus
+import com.example.data.LgWebOsClient
 import com.example.data.LimitRequest
 import com.example.data.MessageRequest
 import com.example.data.PairRequest
@@ -43,6 +46,7 @@ data class UpdateCheckState(
 )
 
 data class PhoneUiState(
+    val selectedTab: TvTab = TvTab.SONY,
     val screen: AppScreen = AppScreen.CONNECT,
     val tvIp: String = "",
     val tvPort: String = PhonePrefs.DEFAULT_PORT.toString(),
@@ -68,13 +72,81 @@ data class PhoneUiState(
     val currentVersion: String = BuildConfig.VERSION_NAME,
     val updateState: UpdateCheckState = UpdateCheckState(),
     val feedbackBanner: String? = null,
-    val isFeedbackError: Boolean = false
+    val isFeedbackError: Boolean = false,
+    val lg: LgTvUiState = LgTvUiState()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = PhonePrefs(application)
     private var apiService: TvApiService? = null
     private var pollingJob: Job? = null
+    private var lgPollingJob: Job? = null
+    private var lgTimerJob: Job? = null
+    private var lgAutoOffJob: Job? = null
+    private var lgAutoOffCooldownUntilMs: Long = 0L
+
+    private val lgClient: LgWebOsClient = LgWebOsClient(
+        LgClientCallbacks(
+            onStatusChanged = { status, port, errorMsg ->
+                _uiState.update { state ->
+                    state.copy(
+                        lg = state.lg.copy(
+                            connectionStatus = status,
+                            activePort = port ?: state.lg.activePort,
+                            errorMessage = errorMsg,
+                            lastUpdatedLabel = if (status == LgConnectionStatus.CONNECTED) {
+                                currentTimeLabel()
+                            } else {
+                                state.lg.lastUpdatedLabel
+                            }
+                        )
+                    )
+                }
+                if (status == LgConnectionStatus.CONNECTED) {
+                    startLgPolling()
+                } else if (status == LgConnectionStatus.DISCONNECTED) {
+                    stopLgPolling()
+                    cancelLgAutoOffCountdown()
+                }
+            },
+            onPaired = { clientKey, port, certFingerprint ->
+                if (clientKey.isNotBlank()) {
+                    prefs.lgClientKey = clientKey
+                }
+                prefs.lgLastWorkingPort = port
+                if (!certFingerprint.isNullOrBlank()) {
+                    prefs.lgCertFingerprint = certFingerprint
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        lg = state.lg.copy(
+                            hasSavedKey = prefs.lgClientKey.isNotBlank(),
+                            activePort = port,
+                            errorMessage = null
+                        ),
+                        feedbackBanner = "Kết nối TV LG thành công (cổng $port)!",
+                        isFeedbackError = false
+                    )
+                }
+            },
+            onForegroundApp = { appId, friendlyName ->
+                _uiState.update { state ->
+                    state.copy(
+                        lg = state.lg.copy(
+                            currentAppId = appId,
+                            currentAppName = friendlyName,
+                            lastUpdatedLabel = currentTimeLabel()
+                        )
+                    )
+                }
+            },
+            onCommandResult = { ok, message ->
+                _uiState.update {
+                    it.copy(feedbackBanner = message, isFeedbackError = !ok)
+                }
+            }
+        )
+    )
 
     private val _uiState = MutableStateFlow(
         PhoneUiState(
@@ -83,7 +155,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             tvPort = prefs.tvPort.toString(),
             scheduleInput = prefs.lastSchedule,
             githubRepo = prefs.githubRepo,
-            sonyPsk = prefs.sonyPsk
+            sonyPsk = prefs.sonyPsk,
+            lg = LgTvUiState(
+                ip = prefs.lgTvIp,
+                portMode = prefs.lgPortMode,
+                hasSavedKey = prefs.lgClientKey.isNotBlank(),
+                usedMinutesToday = prefs.lgUsedMinutesToday,
+                autoOffEnabled = prefs.lgAutoOffEnabled
+            )
         )
     )
     val uiState: StateFlow<PhoneUiState> = _uiState.asStateFlow()
@@ -93,6 +172,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             apiService = createApiOrNull(prefs.tvIp, prefs.tvPort)
             startPolling()
         }
+        if (prefs.lgTvIp.isNotBlank() && prefs.lgClientKey.isNotBlank()) {
+            connectLgTv(silent = true)
+        }
+    }
+
+    fun selectTab(tab: TvTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+    }
+
+    fun onAppResumed() {
+        if (_uiState.value.screen == AppScreen.DASHBOARD) {
+            startPolling()
+        }
+        if (lgClient.isConnected()) {
+            startLgPolling()
+        } else if (prefs.lgTvIp.isNotBlank() && prefs.lgClientKey.isNotBlank()) {
+            connectLgTv(silent = true)
+        }
+    }
+
+    fun onAppPaused() {
+        stopPolling()
+        stopLgPolling()
     }
 
     fun onIpChanged(value: String) {
@@ -742,8 +844,300 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    // ======================== LG webOS TV Controls ========================
+
+    fun onLgIpChanged(value: String) {
+        val trimmed = value.trim()
+        val ipChanged = trimmed != prefs.lgTvIp
+        prefs.lgTvIp = trimmed
+        if (ipChanged) {
+            // Reset pinned cert fingerprint if pointing to a different LG IP
+            prefs.lgCertFingerprint = ""
+        }
+        _uiState.update { state ->
+            state.copy(lg = state.lg.copy(ip = value, errorMessage = null))
+        }
+    }
+
+    fun onLgPortModeChanged(mode: String) {
+        prefs.lgPortMode = mode
+        _uiState.update { state ->
+            state.copy(lg = state.lg.copy(portMode = mode, errorMessage = null))
+        }
+    }
+
+    fun onLgMessageChanged(value: String) {
+        _uiState.update { state ->
+            state.copy(lg = state.lg.copy(messageInput = value))
+        }
+    }
+
+    fun onLgAutoOffChanged(enabled: Boolean) {
+        prefs.lgAutoOffEnabled = enabled
+        if (!enabled) {
+            cancelLgAutoOffCountdown()
+        }
+        _uiState.update { state ->
+            state.copy(lg = state.lg.copy(autoOffEnabled = enabled))
+        }
+    }
+
+    fun connectLgTv(silent: Boolean = false) {
+        val ip = _uiState.value.lg.ip.trim().ifBlank { prefs.lgTvIp }
+        if (ip.isBlank()) {
+            if (!silent) {
+                _uiState.update { state ->
+                    state.copy(lg = state.lg.copy(errorMessage = "Vui lòng nhập địa chỉ IP của TV LG."))
+                }
+            }
+            return
+        }
+        prefs.lgTvIp = ip
+        lgClient.connect(
+            rawIp = ip,
+            savedClientKey = prefs.lgClientKey,
+            portMode = prefs.lgPortMode,
+            preferredPort = prefs.lgLastWorkingPort,
+            savedCertFingerprint = prefs.lgCertFingerprint
+        )
+    }
+
+    fun disconnectLgTv() {
+        stopLgPolling()
+        cancelLgAutoOffCountdown()
+        lgClient.disconnect()
+    }
+
+    fun forgetLgTv() {
+        stopLgPolling()
+        cancelLgAutoOffCountdown()
+        setLgSleepTimer(0)
+        lgClient.disconnect()
+        prefs.clearLgPairing()
+        _uiState.update { state ->
+            state.copy(
+                lg = state.lg.copy(
+                    hasSavedKey = false,
+                    activePort = null,
+                    connectionStatus = LgConnectionStatus.DISCONNECTED,
+                    currentAppId = "",
+                    currentAppName = "Chưa có dữ liệu",
+                    errorMessage = null
+                ),
+                feedbackBanner = "Đã xóa khóa ghép nối TV LG. Bạn có thể ghép nối lại bất cứ lúc nào.",
+                isFeedbackError = false
+            )
+        }
+    }
+
+    fun refreshLgStatusNow() {
+        if (lgClient.isConnected()) {
+            lgClient.requestForegroundApp()
+        } else {
+            connectLgTv(silent = false)
+        }
+    }
+
+    fun resetLgMinutesToday() {
+        prefs.lgUsedSecondsToday = 0
+        lgAutoOffCooldownUntilMs = 0L
+        _uiState.update { state ->
+            state.copy(
+                lg = state.lg.copy(usedMinutesToday = 0),
+                feedbackBanner = "Đã đặt lại số phút xem TV LG hôm nay về 0.",
+                isFeedbackError = false
+            )
+        }
+    }
+
+    fun sendLgMessage() {
+        val msg = _uiState.value.lg.messageInput.trim()
+        if (msg.isEmpty()) {
+            showError("Vui lòng nhập nội dung lời nhắn gửi lên TV LG.")
+            return
+        }
+        if (!lgClient.isConnected()) {
+            showError("Chưa kết nối tới TV LG. Hãy bấm Kết nối trước.")
+            return
+        }
+        val sent = lgClient.sendToast(msg)
+        if (sent) {
+            _uiState.update { state ->
+                state.copy(lg = state.lg.copy(messageInput = ""))
+            }
+        } else {
+            showError("Không thể gửi lời nhắn tới TV LG.")
+        }
+    }
+
+    fun turnOffLgTv() {
+        if (!lgClient.isConnected()) {
+            showError("Chưa kết nối tới TV LG. Hãy kiểm tra TV LG đang bật và cùng Wi-Fi.")
+            return
+        }
+        cancelLgAutoOffCountdown()
+        setLgSleepTimer(0)
+        lgClient.sendToast("Bố mẹ đang tắt TV từ xa. Nghỉ mắt thôi con!")
+        viewModelScope.launch {
+            delay(800L)
+            val sent = lgClient.turnOff()
+            if (!sent) {
+                showError("Không gửi được lệnh tắt TV LG.")
+            }
+        }
+    }
+
+    fun turnOffBothTvs() {
+        val lgOnline = lgClient.isConnected()
+        val sonyPaired = prefs.isPaired && apiService != null
+        val sonyHasPsk = _uiState.value.sonyPsk.isNotBlank() && prefs.tvIp.isNotBlank()
+
+        if (!lgOnline && !sonyPaired && !sonyHasPsk) {
+            showError("Chưa kết nối TV Sony hoặc TV LG nào.")
+            return
+        }
+        if (lgOnline) {
+            turnOffLgTv()
+        }
+        if (sonyHasPsk) {
+            setSonyTvPower(false)
+        } else if (sonyPaired) {
+            triggerRedAlert()
+        }
+        _uiState.update {
+            it.copy(
+                feedbackBanner = "Đã gửi lệnh tắt / khóa cho cả 2 TV (Sony & LG)!",
+                isFeedbackError = false
+            )
+        }
+    }
+
+    fun setLgSleepTimer(minutes: Int) {
+        lgTimerJob?.cancel()
+        lgTimerJob = null
+        if (minutes <= 0) {
+            _uiState.update { state ->
+                state.copy(lg = state.lg.copy(sleepTimerRemainingSeconds = 0L))
+            }
+            return
+        }
+        if (!lgClient.isConnected()) {
+            showError("Hãy kết nối TV LG trước khi đặt hẹn giờ tắt.")
+            return
+        }
+        val totalSec = minutes * 60L
+        _uiState.update { state ->
+            state.copy(
+                lg = state.lg.copy(sleepTimerRemainingSeconds = totalSec),
+                feedbackBanner = "Đã hẹn giờ tự tắt TV LG sau $minutes phút.",
+                isFeedbackError = false
+            )
+        }
+        lgTimerJob = viewModelScope.launch {
+            var remaining = totalSec
+            while (isActive && remaining > 0L) {
+                delay(1_000L)
+                remaining--
+                _uiState.update { state ->
+                    state.copy(lg = state.lg.copy(sleepTimerRemainingSeconds = remaining))
+                }
+                if (remaining == 10L && lgClient.isConnected()) {
+                    lgClient.sendToast("Hẹn giờ sắp hết! TV LG sẽ tự tắt sau 10 giây.")
+                }
+            }
+            if (isActive && remaining == 0L && lgClient.isConnected()) {
+                lgClient.turnOff()
+                _uiState.update {
+                    it.copy(
+                        feedbackBanner = "Hết hẹn giờ: đã gửi lệnh tắt TV LG.",
+                        isFeedbackError = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelLgAutoOffCountdown() {
+        lgAutoOffJob?.cancel()
+        lgAutoOffJob = null
+        lgAutoOffCooldownUntilMs = System.currentTimeMillis() + 60_000L
+        _uiState.update { state ->
+            state.copy(lg = state.lg.copy(autoOffCountdownSeconds = 0))
+        }
+    }
+
+    private fun startLgPolling() {
+        lgPollingJob?.cancel()
+        lgPollingJob = viewModelScope.launch {
+            while (isActive && lgClient.isConnected()) {
+                if (prefs.resetLgDayIfNeeded()) {
+                    _uiState.update { it.copy(lg = it.lg.copy(usedMinutesToday = 0)) }
+                }
+                lgClient.requestForegroundApp()
+                delay(POLL_INTERVAL_MS)
+                if (!lgClient.isConnected()) break
+
+                prefs.lgUsedSecondsToday = prefs.lgUsedSecondsToday + (POLL_INTERVAL_MS / 1000L).toInt()
+                val lgMin = prefs.lgUsedMinutesToday
+                _uiState.update { state ->
+                    state.copy(lg = state.lg.copy(usedMinutesToday = lgMin))
+                }
+                evaluateSharedQuotaGuard(lgMin)
+            }
+        }
+    }
+
+    private fun stopLgPolling() {
+        lgPollingJob?.cancel()
+        lgPollingJob = null
+    }
+
+    private fun evaluateSharedQuotaGuard(lgMinutesToday: Int) {
+        val state = _uiState.value
+        if (!state.lg.autoOffEnabled || !lgClient.isConnected()) return
+        if (lgAutoOffJob?.isActive == true) return
+        if (System.currentTimeMillis() < lgAutoOffCooldownUntilMs) return
+
+        val sonyUsed = state.status?.usedMinutes ?: 0
+        val sonyLocked = state.status?.isLocked == true
+        val sharedLimit = state.status?.limitMinutes
+            ?: state.dailyLimitInput.toIntOrNull()?.coerceIn(5, 720)
+            ?: 120
+        val combinedUsed = sonyUsed + lgMinutesToday
+
+        if (sonyLocked || combinedUsed >= sharedLimit) {
+            val toastText = if (sonyLocked) {
+                "TV Sony đang khóa giờ xem! TV LG sẽ tự tắt sau 10 giây. Nghỉ mắt thôi con!"
+            } else {
+                "Tổng thời gian xem 2 TV đã đạt $combinedUsed/$sharedLimit phút hôm nay! TV LG sẽ tự tắt sau 10 giây."
+            }
+            lgClient.sendToast(toastText)
+            lgAutoOffJob = viewModelScope.launch {
+                for (sec in 10 downTo 1) {
+                    _uiState.update { it.copy(lg = it.lg.copy(autoOffCountdownSeconds = sec)) }
+                    delay(1_000L)
+                }
+                _uiState.update { it.copy(lg = it.lg.copy(autoOffCountdownSeconds = 0)) }
+                if (isActive && _uiState.value.lg.autoOffEnabled && lgClient.isConnected()) {
+                    lgAutoOffCooldownUntilMs = System.currentTimeMillis() + 30_000L
+                    lgClient.turnOff()
+                    _uiState.update {
+                        it.copy(
+                            feedbackBanner = "Đã tự động tắt TV LG vì vượt hạn mức chung / TV Sony đang khóa.",
+                            isFeedbackError = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     override fun onCleared() {
         stopPolling()
+        stopLgPolling()
+        lgTimerJob?.cancel()
+        lgAutoOffJob?.cancel()
+        lgClient.disconnect()
         super.onCleared()
     }
 

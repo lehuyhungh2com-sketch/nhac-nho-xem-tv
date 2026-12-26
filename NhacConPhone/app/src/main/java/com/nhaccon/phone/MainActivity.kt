@@ -6,12 +6,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ConnectedTv
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -20,8 +31,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nhaccon.phone.ui.AppScreen
 import com.nhaccon.phone.ui.ConnectScreen
 import com.nhaccon.phone.ui.DashboardScreen
+import com.nhaccon.phone.ui.LgTvScreen
 import com.nhaccon.phone.ui.MainViewModel
+import com.nhaccon.phone.ui.TvTab
 import com.nhaccon.phone.ui.theme.NhacConPhoneTheme
+import com.nhaccon.phone.ui.theme.SafeGreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,60 +47,132 @@ class MainActivity : ComponentActivity() {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 val lifecycleOwner = LocalLifecycleOwner.current
 
-                DisposableEffect(lifecycleOwner, uiState.screen) {
+                DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
-                        if (uiState.screen == AppScreen.DASHBOARD) {
-                            when (event) {
-                                Lifecycle.Event.ON_RESUME -> viewModel.startPolling()
-                                Lifecycle.Event.ON_PAUSE -> viewModel.stopPolling()
-                                else -> Unit
-                            }
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> viewModel.onAppResumed()
+                            Lifecycle.Event.ON_PAUSE -> viewModel.onAppPaused()
+                            else -> Unit
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
 
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Crossfade(
-                        targetState = uiState.screen,
-                        modifier = Modifier.padding(innerPadding),
-                        label = "screen"
-                    ) { screen ->
-                        when (screen) {
-                            AppScreen.CONNECT -> ConnectScreen(
-                                uiState = uiState,
-                                onIpChanged = viewModel::onIpChanged,
-                                onPortChanged = viewModel::onPortChanged,
-                                onPairCodeChanged = viewModel::onPairCodeChanged,
-                                onConnectClick = viewModel::pairWithTv,
-                                onGithubRepoChanged = viewModel::onGithubRepoChanged,
-                                onCheckUpdateClick = viewModel::checkForUpdates
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    bottomBar = {
+                        NavigationBar {
+                            NavigationBarItem(
+                                selected = uiState.selectedTab == TvTab.SONY,
+                                onClick = { viewModel.selectTab(TvTab.SONY) },
+                                icon = {
+                                    BadgedBox(
+                                        badge = {
+                                            if (uiState.isConnected) {
+                                                Badge(containerColor = SafeGreen)
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Tv,
+                                            contentDescription = stringResource(R.string.tab_sony_tv)
+                                        )
+                                    }
+                                },
+                                label = { Text(stringResource(R.string.tab_sony_tv)) }
                             )
-                            AppScreen.DASHBOARD -> {
-                                BackHandler { viewModel.disconnectTv() }
-                                DashboardScreen(
-                                    uiState = uiState,
-                                    onRefreshClick = viewModel::refreshStatusNow,
-                                    onDisconnectClick = viewModel::disconnectTv,
-                                    onAddMinutes = viewModel::addMinutes,
-                                    onSetTimer = viewModel::setSleepTimer,
-                                    onDailyLimitChanged = viewModel::onDailyLimitInputChanged,
-                                    onReminderIntervalChanged = viewModel::onReminderIntervalChanged,
-                                    onBedtimeEnabledChanged = viewModel::onBedtimeEnabledChanged,
-                                    onBedtimeStartChanged = viewModel::onBedtimeStartChanged,
-                                    onBedtimeEndChanged = viewModel::onBedtimeEndChanged,
-                                    onSaveRulesClick = viewModel::saveRulesToTv,
-                                    onMessageChanged = viewModel::onMessageChanged,
-                                    onScheduleChanged = viewModel::onScheduleChanged,
-                                    onSendMessageClick = viewModel::sendMessage,
-                                    onTriggerAlertConfirm = viewModel::triggerRedAlert,
-                                    onSonyPskChanged = viewModel::onSonyPskChanged,
-                                    onSetSonyPower = viewModel::setSonyTvPower,
-                                    onGithubRepoChanged = viewModel::onGithubRepoChanged,
-                                    onCheckUpdateClick = viewModel::checkForUpdates,
-                                    onDismissFeedback = viewModel::clearFeedback
-                                )
+                            NavigationBarItem(
+                                selected = uiState.selectedTab == TvTab.LG,
+                                onClick = { viewModel.selectTab(TvTab.LG) },
+                                icon = {
+                                    BadgedBox(
+                                        badge = {
+                                            if (uiState.lg.isConnected) {
+                                                Badge(containerColor = SafeGreen)
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ConnectedTv,
+                                            contentDescription = stringResource(R.string.tab_lg_tv)
+                                        )
+                                    }
+                                },
+                                label = { Text(stringResource(R.string.tab_lg_tv)) }
+                            )
+                        }
+                    }
+                ) { innerPadding ->
+                    Box(modifier = Modifier.padding(innerPadding)) {
+                        Crossfade(
+                            targetState = uiState.selectedTab,
+                            label = "tv_tab"
+                        ) { tab ->
+                            when (tab) {
+                                TvTab.SONY -> Crossfade(
+                                    targetState = uiState.screen,
+                                    label = "screen"
+                                ) { screen ->
+                                    when (screen) {
+                                        AppScreen.CONNECT -> ConnectScreen(
+                                            uiState = uiState,
+                                            onIpChanged = viewModel::onIpChanged,
+                                            onPortChanged = viewModel::onPortChanged,
+                                            onPairCodeChanged = viewModel::onPairCodeChanged,
+                                            onConnectClick = viewModel::pairWithTv,
+                                            onGithubRepoChanged = viewModel::onGithubRepoChanged,
+                                            onCheckUpdateClick = viewModel::checkForUpdates
+                                        )
+                                        AppScreen.DASHBOARD -> {
+                                            BackHandler { viewModel.disconnectTv() }
+                                            DashboardScreen(
+                                                uiState = uiState,
+                                                onRefreshClick = viewModel::refreshStatusNow,
+                                                onDisconnectClick = viewModel::disconnectTv,
+                                                onAddMinutes = viewModel::addMinutes,
+                                                onSetTimer = viewModel::setSleepTimer,
+                                                onDailyLimitChanged = viewModel::onDailyLimitInputChanged,
+                                                onReminderIntervalChanged = viewModel::onReminderIntervalChanged,
+                                                onBedtimeEnabledChanged = viewModel::onBedtimeEnabledChanged,
+                                                onBedtimeStartChanged = viewModel::onBedtimeStartChanged,
+                                                onBedtimeEndChanged = viewModel::onBedtimeEndChanged,
+                                                onSaveRulesClick = viewModel::saveRulesToTv,
+                                                onMessageChanged = viewModel::onMessageChanged,
+                                                onScheduleChanged = viewModel::onScheduleChanged,
+                                                onSendMessageClick = viewModel::sendMessage,
+                                                onTriggerAlertConfirm = viewModel::triggerRedAlert,
+                                                onSonyPskChanged = viewModel::onSonyPskChanged,
+                                                onSetSonyPower = viewModel::setSonyTvPower,
+                                                onGithubRepoChanged = viewModel::onGithubRepoChanged,
+                                                onCheckUpdateClick = viewModel::checkForUpdates,
+                                                onDismissFeedback = viewModel::clearFeedback
+                                            )
+                                        }
+                                    }
+                                }
+
+                                TvTab.LG -> {
+                                    BackHandler { viewModel.selectTab(TvTab.SONY) }
+                                    LgTvScreen(
+                                        uiState = uiState,
+                                        onIpChanged = viewModel::onLgIpChanged,
+                                        onPortModeChanged = viewModel::onLgPortModeChanged,
+                                        onConnectClick = { viewModel.connectLgTv(silent = false) },
+                                        onDisconnectClick = viewModel::disconnectLgTv,
+                                        onForgetClick = viewModel::forgetLgTv,
+                                        onRefreshClick = viewModel::refreshLgStatusNow,
+                                        onResetMinutesClick = viewModel::resetLgMinutesToday,
+                                        onAutoOffChanged = viewModel::onLgAutoOffChanged,
+                                        onCancelAutoOffClick = viewModel::cancelLgAutoOffCountdown,
+                                        onMessageChanged = viewModel::onLgMessageChanged,
+                                        onSendMessageClick = viewModel::sendLgMessage,
+                                        onTurnOffLgClick = viewModel::turnOffLgTv,
+                                        onTurnOffBothClick = viewModel::turnOffBothTvs,
+                                        onSetSleepTimer = viewModel::setLgSleepTimer,
+                                        onDismissFeedback = viewModel::clearFeedback
+                                    )
+                                }
                             }
                         }
                     }

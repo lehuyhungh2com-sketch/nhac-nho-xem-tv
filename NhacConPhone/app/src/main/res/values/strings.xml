@@ -76,4 +76,16 @@
     <string name="dialog_sony_off_title">Tắt nguồn TV Sony?</string>
     <string name="dialog_sony_off_body">TV sẽ chuyển sang chế độ chờ (standby) ngay lập tức qua mạng Wi-Fi nội bộ.</string>
     <string name="dialog_sony_off_confirm">Tắt TV ngay</string>
+    <string name="tab_sony_tv">TV Sony</string>
+    <string name="tab_lg_tv">TV LG</string>
+    <string name="lg_screen_title">TV LG (webOS)</string>
+    <string name="lg_shared_quota_title">Quỹ thời gian chung 2 TV</string>
+    <string name="lg_auto_off_title">Tự tắt TV LG khi hết hạn mức chung</string>
+    <string name="lg_auto_off_subtitle">Khi mở app trong Wi-Fi nhà, nếu TV Sony đang khóa hoặc tổng phút 2 TV đạt hạn mức, TV LG sẽ tự báo 10 giây rồi tắt nguồn.</string>
+    <string name="lg_section_connect">Kết nối TV LG qua Wi-Fi</string>
+    <string name="lg_connect_hint">Trên TV LG bật: Cài đặt → Chung / Mạng → LG Connect Apps (hoặc Thiết bị bên ngoài → Ứng dụng kết nối LG). Khi ghép nối lần đầu, bấm Chấp nhận trên màn hình TV LG.</string>
+    <string name="lg_label_ip">Địa chỉ IP TV LG</string>
+    <string name="lg_action_forget">Quên TV LG</string>
+    <string name="lg_section_message">Gửi lời nhắn lên TV LG</string>
+    <string name="lg_section_power">Tắt nguồn &amp; Hẹn giờ TV LG</string>
 </resources>
