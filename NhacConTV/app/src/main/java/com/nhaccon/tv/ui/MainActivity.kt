@@ -10,11 +10,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.KeyEvent
 import android.view.View
 import android.view.Window
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -176,23 +182,78 @@ class MainActivity : AppCompatActivity() {
         val tvError = dialog.findViewById<TextView>(R.id.tvPinError)
         val btnSave = dialog.findViewById<Button>(R.id.btnSavePin)
 
-        btnSave.setOnClickListener {
+        fun hideKeyboard(target: View) {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(target.windowToken, 0)
+        }
+
+        fun submitPin() {
             val pin1 = etNewPin.text.toString().trim()
             val pin2 = etConfirmPin.text.toString().trim()
             when {
                 pin1.length != 4 || !pin1.all { it.isDigit() } -> {
                     tvError.text = "Mã PIN phải gồm đúng 4 chữ số."
                     tvError.visibility = View.VISIBLE
+                    etNewPin.requestFocus()
                 }
                 pin1 != pin2 -> {
-                    tvError.text = "Hai lần nhập mã PIN chưa trùng khớp."
+                    tvError.text = "Hai lần nhập mã PIN chưa trùng khớp. Hãy nhập lại!"
                     tvError.visibility = View.VISIBLE
+                    etConfirmPin.text.clear()
+                    etConfirmPin.requestFocus()
                 }
                 else -> {
                     prefs.setPin(pin1)
+                    hideKeyboard(etConfirmPin)
                     dialog.dismiss()
+                    Toast.makeText(this, "Đã lưu mã PIN bố mẹ thành công!", Toast.LENGTH_SHORT).show()
                     binding.btnRefreshCode.requestFocus()
                 }
+            }
+        }
+
+        etNewPin.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (s?.length == 4) {
+                    tvError.visibility = View.GONE
+                    etConfirmPin.requestFocus()
+                }
+            }
+        })
+
+        etConfirmPin.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (s?.length == 4) {
+                    hideKeyboard(etConfirmPin)
+                    btnSave.requestFocus()
+                }
+            }
+        })
+
+        etConfirmPin.setOnEditorActionListener { _, actionId, event ->
+            if (actionId == EditorInfo.IME_ACTION_DONE ||
+                (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+            ) {
+                submitPin()
+                true
+            } else {
+                false
+            }
+        }
+
+        btnSave.setOnClickListener { submitPin() }
+        btnSave.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN &&
+                (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+            ) {
+                submitPin()
+                true
+            } else {
+                false
             }
         }
 

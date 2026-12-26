@@ -289,7 +289,7 @@
                 android:textColor="@color/tv_accent_amber"
                 android:textSize="14sp" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btnRefreshCode"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
@@ -317,7 +317,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnGrantOverlay"
             android:layout_width="0dp"
             android:layout_height="52dp"
@@ -331,7 +331,7 @@
             android:textSize="14sp"
             android:textStyle="bold" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnGrantUsage"
             android:layout_width="0dp"
             android:layout_height="52dp"

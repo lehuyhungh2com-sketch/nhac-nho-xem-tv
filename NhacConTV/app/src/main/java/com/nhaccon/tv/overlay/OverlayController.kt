@@ -123,7 +123,7 @@ class OverlayController(
             val btnUnlock = view.findViewById<Button>(R.id.btnUnlockAlert)
             val tvError = view.findViewById<TextView>(R.id.tvUnlockError)
 
-            btnUnlock.setOnClickListener {
+            fun tryUnlock() {
                 val input = etPin.text.toString().trim()
                 if (input.length == 4 && prefs.verifyPin(input)) {
                     prefs.isLocked = false
@@ -133,8 +133,34 @@ class OverlayController(
                     tvError.text = "Mã PIN không đúng. Vui lòng thử lại!"
                     tvError.visibility = View.VISIBLE
                     etPin.text.clear()
+                    etPin.requestFocus()
                 }
             }
+
+            etPin.addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    if (s?.length == 4) {
+                        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                        imm?.hideSoftInputFromWindow(etPin.windowToken, 0)
+                        btnUnlock.requestFocus()
+                    }
+                }
+            })
+
+            etPin.setOnEditorActionListener { _, actionId, event ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                    (event != null && event.keyCode == android.view.KeyEvent.KEYCODE_ENTER && event.action == android.view.KeyEvent.ACTION_DOWN)
+                ) {
+                    tryUnlock()
+                    true
+                } else {
+                    false
+                }
+            }
+
+            btnUnlock.setOnClickListener { tryUnlock() }
 
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
