@@ -45,7 +45,7 @@
 
         <EditText
             android:id="@+id/etUnlockPin"
-            android:layout_width="240dp"
+            android:layout_width="340dp"
             android:layout_height="58dp"
             android:background="@drawable/selector_pin_input"
             android:focusable="true"
@@ -55,14 +55,15 @@
             android:imeOptions="actionDone"
             android:importantForAutofill="no"
             android:inputType="numberPassword"
-            android:letterSpacing="0.3"
+            android:letterSpacing="0.08"
             android:maxLength="4"
             android:nextFocusRight="@+id/btnUnlockAlert"
-            android:padding="12dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
             android:singleLine="true"
             android:textColor="#FFFFFFFF"
-            android:textColorHint="#FF94A3B8"
-            android:textSize="22sp" />
+            android:textColorHint="#FFCBD5E1"
+            android:textSize="20sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnUnlockAlert"

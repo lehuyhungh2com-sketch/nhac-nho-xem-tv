@@ -146,39 +146,34 @@ fun ConnectScreen(
                             )
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = uiState.tvIp,
-                                onValueChange = onIpChanged,
-                                label = { Text(stringResource(R.string.label_tv_ip)) },
-                                placeholder = { Text(stringResource(R.string.placeholder_tv_ip)) },
-                                leadingIcon = { Icon(Icons.Rounded.Router, contentDescription = null) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(0.68f)
-                            )
+                        OutlinedTextField(
+                            value = uiState.tvIp,
+                            onValueChange = onIpChanged,
+                            label = { Text(stringResource(R.string.label_tv_ip)) },
+                            placeholder = { Text(stringResource(R.string.placeholder_tv_ip)) },
+                            leadingIcon = { Icon(Icons.Rounded.Router, contentDescription = null) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = FontFamily.Monospace
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-                            OutlinedTextField(
-                                value = uiState.tvPort,
-                                onValueChange = onPortChanged,
-                                label = { Text(stringResource(R.string.label_tv_port)) },
-                                placeholder = { Text(stringResource(R.string.placeholder_tv_port)) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(0.32f)
-                            )
-                        }
+                        OutlinedTextField(
+                            value = uiState.tvPort,
+                            onValueChange = onPortChanged,
+                            label = { Text(stringResource(R.string.label_tv_port)) },
+                            placeholder = { Text(stringResource(R.string.placeholder_tv_port)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = FontFamily.Monospace
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         OutlinedTextField(
                             value = uiState.pairCode,

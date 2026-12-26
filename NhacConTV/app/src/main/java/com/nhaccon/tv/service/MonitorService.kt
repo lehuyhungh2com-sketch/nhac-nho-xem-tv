@@ -86,6 +86,9 @@ class MonitorService : Service() {
                 if (prefs.isCurrentlyBedtime()) {
                     bedtimeUnlockedTodayKey = true
                 }
+                if (prefs.usedMinutes >= prefs.limitMinutes) {
+                    prefs.bonusMinutes = prefs.bonusMinutes + 15
+                }
                 pushSnapshot()
                 updateNotification()
             }
