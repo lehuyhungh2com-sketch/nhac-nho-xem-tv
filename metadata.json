@@ -1,0 +1,6 @@
+{
+  "name": "Nhắc Con",
+  "description": "Ứng dụng quản lý thời gian xem TV của con qua mạng Wi-Fi nội bộ (HTTP Local Server) dành cho bố mẹ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

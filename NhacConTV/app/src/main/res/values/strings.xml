@@ -1,0 +1,28 @@
+<resources>
+    <string name="app_name">Nhắc Con TV</string>
+    <string name="subtitle_tv">Quản lý thời gian xem TV cùng bố mẹ qua Wi-Fi nội bộ</string>
+    <string name="label_watch_today">Thời gian xem hôm nay</string>
+    <string name="label_server_address">Địa chỉ kết nối (Wi-Fi / LAN)</string>
+    <string name="label_pair_code">Mã ghép nối điện thoại</string>
+    <string name="label_schedule_tomorrow">Lịch học ngày mai</string>
+    <string name="default_schedule">Chưa có lịch học ngày mai. Bố mẹ có thể gửi từ điện thoại.</string>
+    <string name="btn_refresh_code">Tạo mã mới</string>
+    <string name="btn_grant_overlay">Cấp quyền Hiển thị đè (Overlay)</string>
+    <string name="btn_grant_usage">Cấp quyền Usage Stats</string>
+    <string name="btn_edit_schedule">Sửa lịch học</string>
+    <string name="status_granted">Đã cấp quyền</string>
+    <string name="status_missing">Chưa cấp quyền</string>
+    <string name="pin_setup_title">Thiết lập mã PIN bố mẹ (4 số)</string>
+    <string name="pin_setup_desc">Mã PIN dùng để mở khóa TV khi hết thời gian hoặc khi có Cảnh báo đỏ.</string>
+    <string name="pin_hint">Nhập 4 chữ số</string>
+    <string name="pin_confirm_hint">Nhập lại mã PIN</string>
+    <string name="btn_save_pin">Lưu mã PIN</string>
+    <string name="red_alert_title">Đã xem quá thời gian quy định. Nghỉ mắt thôi nào!</string>
+    <string name="red_alert_pin_hint">Mã PIN bố mẹ (4 số)</string>
+    <string name="btn_unlock">Mở khóa</string>
+    <string name="overlay_reminder_title">Nhắc nhở từ bố mẹ</string>
+    <string name="notif_channel_name">Giám sát xem TV</string>
+    <string name="notif_channel_desc">Dịch vụ đếm thời gian xem TV và nhận lệnh từ điện thoại bố mẹ</string>
+    <string name="notif_title">Nhắc Con TV đang hoạt động</string>
+    <string name="notif_text">Đã xem %1$d / %2$d phút • Cổng 8686</string>
+</resources>
