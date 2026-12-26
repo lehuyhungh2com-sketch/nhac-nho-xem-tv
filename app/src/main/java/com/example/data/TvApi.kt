@@ -57,6 +57,14 @@ interface GitHubUpdateApi {
     ): Response<GitHubReleaseResponse>
 }
 
+interface SonyBraviaApi {
+    @POST("sony/system")
+    suspend fun setPowerStatus(
+        @Header("X-Auth-PSK") psk: String,
+        @Body request: SonyPowerRequest
+    ): Response<SonyPowerResponse>
+}
+
 object TvApiClient {
     private val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BASIC
@@ -70,7 +78,7 @@ object TvApiClient {
         .build()
 
     fun create(ip: String, port: Int): TvApiService {
-        val normalizedIp = ip.trim().removePrefix("http://").removePrefix("https://").trimEnd('/')
+        val normalizedIp = normalizeHost(ip)
         val baseUrl = "http://$normalizedIp:$port/"
         return Retrofit.Builder()
             .baseUrl(baseUrl)
@@ -78,6 +86,26 @@ object TvApiClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(TvApiService::class.java)
+    }
+
+    fun createSonyApi(ip: String): SonyBraviaApi {
+        val normalizedIp = normalizeHost(ip)
+        val baseUrl = "http://$normalizedIp/"
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .client(okHttpClient)
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+            .create(SonyBraviaApi::class.java)
+    }
+
+    private fun normalizeHost(ip: String): String {
+        return ip.trim()
+            .removePrefix("http://")
+            .removePrefix("https://")
+            .substringBefore('/')
+            .substringBefore(':')
+            .trim()
     }
 
     val githubUpdateApi: GitHubUpdateApi by lazy {

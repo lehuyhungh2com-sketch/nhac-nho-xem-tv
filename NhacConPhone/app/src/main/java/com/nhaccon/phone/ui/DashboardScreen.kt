@@ -89,6 +89,8 @@ fun DashboardScreen(
     onScheduleChanged: (String) -> Unit,
     onSendMessageClick: () -> Unit,
     onTriggerAlertConfirm: () -> Unit,
+    onSonyPskChanged: (String) -> Unit,
+    onSetSonyPower: (Boolean) -> Unit,
     onGithubRepoChanged: (String) -> Unit,
     onCheckUpdateClick: () -> Unit,
     onDismissFeedback: () -> Unit,
@@ -294,6 +296,23 @@ fun DashboardScreen(
                             ),
                             style = MaterialTheme.typography.headlineSmall
                         )
+                        if (status.bonusMinutes > 0) {
+                            Surface(
+                                color = SafeGreenContainer,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.status_bonus_breakdown,
+                                        status.baseLimitMinutes,
+                                        status.bonusMinutes
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = OnSafeGreenContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
 
                     LinearProgressIndicator(
@@ -345,6 +364,11 @@ fun DashboardScreen(
                         Icon(Icons.Rounded.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(stringResource(R.string.section_quick_extend), style = MaterialTheme.typography.titleMedium)
                     }
+                    Text(
+                        text = stringResource(R.string.quick_extend_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ExtendButton(stringResource(R.string.ext_15), !uiState.isActionLoading, { onAddMinutes(15) }, Modifier.weight(1f))
                         ExtendButton(stringResource(R.string.ext_30), !uiState.isActionLoading, { onAddMinutes(30) }, Modifier.weight(1f))
@@ -465,6 +489,13 @@ fun DashboardScreen(
                 timerRemainingSeconds = status?.timerRemainingSeconds ?: 0L,
                 isLoading = uiState.isActionLoading,
                 onSetTimer = onSetTimer
+            )
+
+            SonyPowerControlCard(
+                sonyPsk = uiState.sonyPsk,
+                isLoading = uiState.isPowerLoading,
+                onSonyPskChanged = onSonyPskChanged,
+                onSetPower = onSetSonyPower
             )
 
             RulesSettingsCard(

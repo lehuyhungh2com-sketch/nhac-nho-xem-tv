@@ -18,6 +18,8 @@ data class TimerRequestBody(val minutes: Int? = null)
 data class StatusJson(
     val usedMinutes: Int,
     val limitMinutes: Int,
+    val baseLimitMinutes: Int,
+    val bonusMinutes: Int,
     val remainingMinutes: Int,
     val isLocked: Boolean,
     val currentApp: String,
@@ -111,6 +113,8 @@ class LocalServer(
         val payload = StatusJson(
             usedMinutes = prefs.usedMinutes,
             limitMinutes = prefs.limitMinutes,
+            baseLimitMinutes = prefs.baseLimitMinutes,
+            bonusMinutes = prefs.bonusMinutes,
             remainingMinutes = prefs.remainingMinutes,
             isLocked = prefs.isLocked,
             currentApp = currentAppProvider(),
@@ -148,16 +152,24 @@ class LocalServer(
     private fun handleLimit(session: IHTTPSession): Response {
         val bodyStr = readBody(session)
         val req = gson.fromJson(bodyStr, LimitRequestBody::class.java)
-        val currentLimit = prefs.limitMinutes
-        val newLimit = when {
-            req?.addMinutes != null && req.addMinutes > 0 -> currentLimit + req.addMinutes
-            req?.limitMinutes != null && req.limitMinutes > 0 -> req.limitMinutes
+        when {
+            req?.addMinutes != null && req.addMinutes > 0 -> {
+                // Extra minutes granted apply ONLY today and reset to 0 at 00:00
+                prefs.bonusMinutes = prefs.bonusMinutes + req.addMinutes
+            }
+            req?.limitMinutes != null && req.limitMinutes > 0 -> {
+                // Setting base daily limit persists across midnight resets
+                prefs.baseLimitMinutes = req.limitMinutes
+                // Keep today's bonus cleared when parent explicitly overrides the daily limit
+                if (req.addMinutes == null) {
+                    prefs.bonusMinutes = 0
+                }
+            }
             else -> return jsonResponse(
                 Response.Status.BAD_REQUEST,
                 mapOf("error" to "Cần truyền limitMinutes hoặc addMinutes hợp lệ")
             )
         }
-        prefs.limitMinutes = newLimit
         if (prefs.limitMinutes > prefs.usedMinutes && prefs.isLocked && !prefs.isCurrentlyBedtime()) {
             prefs.isLocked = false
         }
@@ -227,6 +239,6 @@ class LocalServer(
 
     companion object {
         const val DEFAULT_PORT = 8686
-        const val APP_VERSION = "1.1.2"
+        const val APP_VERSION = "1.2.0"
     }
 }

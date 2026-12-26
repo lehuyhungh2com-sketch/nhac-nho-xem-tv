@@ -68,4 +68,17 @@
     <string name="action_open_download">Mở trang tải bản mới</string>
     <string name="action_save_rules">Lưu cài đặt lên TV</string>
     <string name="action_cancel_timer">Hủy hẹn giờ</string>
+    <string name="status_bonus_breakdown">Cố định: %1$d phút • Thưởng hôm nay: +%2$d phút (reset lúc 00:00)</string>
+    <string name="quick_extend_subtitle">Chỉ cộng thưởng riêng cho hôm nay; ngày mai TV tự quay về hạn mức cố định hàng ngày.</string>
+    <string name="section_sony_power">Tắt / Bật nguồn TV Sony (IP Control)</string>
+    <string name="sony_power_hint">Trên TV Sony: Cài đặt → Mạng và Internet → Thiết lập mạng gia đình → Điều khiển IP → Xác thực: Khóa chia sẻ trước (Pre-Shared Key).</string>
+    <string name="label_sony_psk">Mã PSK trên TV Sony</string>
+    <string name="placeholder_sony_psk">Nhập mã Pre-Shared Key…</string>
+    <string name="cd_show_psk">Hiện mã PSK</string>
+    <string name="cd_hide_psk">Ẩn mã PSK</string>
+    <string name="action_sony_power_off">Tắt TV Sony ngay</string>
+    <string name="action_sony_power_on">Bật TV</string>
+    <string name="dialog_sony_off_title">Tắt nguồn TV Sony?</string>
+    <string name="dialog_sony_off_body">TV sẽ chuyển sang chế độ chờ (standby) ngay lập tức qua mạng Wi-Fi nội bộ.</string>
+    <string name="dialog_sony_off_confirm">Tắt TV ngay</string>
 </resources>

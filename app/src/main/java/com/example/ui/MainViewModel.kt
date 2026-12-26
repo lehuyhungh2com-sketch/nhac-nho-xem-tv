@@ -9,6 +9,8 @@ import com.example.data.MessageRequest
 import com.example.data.PairRequest
 import com.example.data.PhonePrefs
 import com.example.data.SettingsRequest
+import com.example.data.SonyPowerParam
+import com.example.data.SonyPowerRequest
 import com.example.data.TimerRequest
 import com.example.data.TvApiClient
 import com.example.data.TvApiService
@@ -61,6 +63,8 @@ data class PhoneUiState(
     val bedtimeEndDraft: String = "06:00",
     val rulesInitializedFromTv: Boolean = false,
     val githubRepo: String = "",
+    val sonyPsk: String = "",
+    val isPowerLoading: Boolean = false,
     val currentVersion: String = BuildConfig.VERSION_NAME,
     val updateState: UpdateCheckState = UpdateCheckState(),
     val feedbackBanner: String? = null,
@@ -78,7 +82,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             tvIp = prefs.tvIp,
             tvPort = prefs.tvPort.toString(),
             scheduleInput = prefs.lastSchedule,
-            githubRepo = prefs.githubRepo
+            githubRepo = prefs.githubRepo,
+            sonyPsk = prefs.sonyPsk
         )
     )
     val uiState: StateFlow<PhoneUiState> = _uiState.asStateFlow()
@@ -144,6 +149,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onGithubRepoChanged(value: String) {
         _uiState.update { it.copy(githubRepo = value) }
         prefs.githubRepo = value
+    }
+
+    fun onSonyPskChanged(value: String) {
+        _uiState.update { it.copy(sonyPsk = value) }
+        prefs.sonyPsk = value
     }
 
     fun clearFeedback() {
@@ -261,7 +271,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             isConnected = true,
                             connectionWarning = null,
                             lastUpdatedLabel = currentTimeLabel(),
-                            dailyLimitInput = body.limitMinutes.toString(),
+                            dailyLimitInput = body.baseLimitMinutes.toString(),
                             reminderIntervalDraft = body.reminderIntervalMinutes,
                             bedtimeEnabledDraft = body.bedtimeEnabled,
                             bedtimeStartDraft = body.bedtimeStart,
@@ -321,10 +331,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isActionLoading = false,
                             status = updated ?: it.status,
-                            dailyLimitInput = updated?.limitMinutes?.toString() ?: it.dailyLimitInput,
+                            dailyLimitInput = updated?.baseLimitMinutes?.toString() ?: it.dailyLimitInput,
                             isConnected = true,
                             connectionWarning = null,
-                            feedbackBanner = "Đã cộng thêm $minutes phút xem TV.",
+                            feedbackBanner = "Đã thưởng thêm $minutes phút riêng cho hôm nay (tự reset về hạn mức cố định lúc 00:00).",
                             isFeedbackError = false
                         )
                     }
@@ -434,7 +444,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             isActionLoading = false,
                             status = response.body() ?: it.status,
-                            feedbackBanner = "Đã lưu hạn mức, chu kỳ nhắc & giờ đi ngủ lên TV.",
+                            feedbackBanner = "Đã lưu hạn mức cố định hàng ngày, chu kỳ nhắc & giờ đi ngủ lên TV.",
                             isFeedbackError = false
                         )
                     }
@@ -507,6 +517,88 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: IOException) {
                 showError("Không thể gửi lệnh khóa tới TV. Vui lòng thử lại.")
+            }
+        }
+    }
+
+    fun setSonyTvPower(turnOn: Boolean) {
+        val ip = prefs.tvIp.ifBlank { _uiState.value.tvIp }.trim()
+        val psk = _uiState.value.sonyPsk.trim()
+        if (ip.isEmpty()) {
+            showError("Chưa có địa chỉ IP TV Sony.")
+            return
+        }
+        if (psk.isEmpty()) {
+            showError("Vui lòng nhập mã PSK (Pre-Shared Key) đã cài trong Điều khiển IP của TV Sony.")
+            return
+        }
+        val sonyApi = try {
+            TvApiClient.createSonyApi(ip)
+        } catch (_: IllegalArgumentException) {
+            showError("Địa chỉ IP TV không hợp lệ.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPowerLoading = true) }
+            try {
+                val response = sonyApi.setPowerStatus(
+                    psk = psk,
+                    request = SonyPowerRequest(params = listOf(SonyPowerParam(status = turnOn)))
+                )
+                if (response.isSuccessful) {
+                    val apiError = response.body()?.error
+                    if (apiError.isNullOrEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                isPowerLoading = false,
+                                feedbackBanner = if (turnOn) {
+                                    "Đã gửi lệnh bật nguồn TV Sony."
+                                } else {
+                                    "Đã gửi lệnh tắt nguồn (standby) TV Sony."
+                                },
+                                isFeedbackError = false
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isPowerLoading = false,
+                                feedbackBanner = "TV Sony từ chối lệnh nguồn. Hãy kiểm tra lại cài đặt Điều khiển IP.",
+                                isFeedbackError = true
+                            )
+                        }
+                    }
+                } else {
+                    val errMsg = when (response.code()) {
+                        403 -> "Sai mã PSK hoặc TV chưa chọn xác thực \"Pre-Shared Key\"."
+                        404 -> "TV không hỗ trợ Sony Bravia IP Control (/sony/system)."
+                        else -> "TV Sony trả về lỗi HTTP ${response.code()}."
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isPowerLoading = false,
+                            feedbackBanner = errMsg,
+                            isFeedbackError = true
+                        )
+                    }
+                }
+            } catch (_: IOException) {
+                _uiState.update {
+                    it.copy(
+                        isPowerLoading = false,
+                        feedbackBanner = "Không kết nối được Điều khiển IP tại $ip. Hãy bật IP Control trên TV Sony và kiểm tra Wi-Fi.",
+                        isFeedbackError = true
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isPowerLoading = false,
+                        feedbackBanner = e.localizedMessage ?: "Không thể gửi lệnh nguồn tới TV Sony.",
+                        isFeedbackError = true
+                    )
+                }
             }
         }
     }

@@ -109,7 +109,11 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 MonitorService.snapshot.collect { state ->
                     binding.tvUsedMinutes.text = state.usedMinutes.toString()
-                    binding.tvLimitMinutes.text = formatLimitText(state.limitMinutes)
+                    binding.tvLimitMinutes.text = if (state.bonusMinutes > 0) {
+                        "/ ${state.limitMinutes}p (cố định ${state.baseLimitMinutes} + thưởng ${state.bonusMinutes})"
+                    } else {
+                        formatLimitText(state.limitMinutes)
+                    }
                     binding.progressUsage.max = state.limitMinutes.coerceAtLeast(1)
                     binding.progressUsage.progress = state.usedMinutes.coerceIn(0, binding.progressUsage.max)
                     binding.tvRemainingInfo.text = if (state.isLocked) {

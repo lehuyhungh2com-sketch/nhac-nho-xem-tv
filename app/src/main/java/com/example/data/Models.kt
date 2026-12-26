@@ -14,6 +14,8 @@ data class PairResponse(
 data class TvStatusResponse(
     @SerializedName("usedMinutes") val usedMinutes: Int = 0,
     @SerializedName("limitMinutes") val limitMinutes: Int = 120,
+    @SerializedName("baseLimitMinutes") val baseLimitMinutes: Int = 120,
+    @SerializedName("bonusMinutes") val bonusMinutes: Int = 0,
     @SerializedName("remainingMinutes") val remainingMinutes: Int = 120,
     @SerializedName("isLocked") val isLocked: Boolean = false,
     @SerializedName("currentApp") val currentApp: String = "",
@@ -22,7 +24,7 @@ data class TvStatusResponse(
     @SerializedName("bedtimeStart") val bedtimeStart: String = "21:30",
     @SerializedName("bedtimeEnd") val bedtimeEnd: String = "06:00",
     @SerializedName("timerRemainingSeconds") val timerRemainingSeconds: Long = 0L,
-    @SerializedName("appVersion") val appVersion: String = "1.1.0"
+    @SerializedName("appVersion") val appVersion: String = "1.2.0"
 )
 
 data class MessageRequest(
@@ -57,4 +59,20 @@ data class GitHubReleaseResponse(
     @SerializedName("name") val name: String? = null,
     @SerializedName("body") val body: String? = null,
     @SerializedName("html_url") val htmlUrl: String = ""
+)
+
+data class SonyPowerParam(
+    @SerializedName("status") val status: Boolean
+)
+
+data class SonyPowerRequest(
+    @SerializedName("method") val method: String = "setPowerStatus",
+    @SerializedName("id") val id: Int = 55,
+    @SerializedName("params") val params: List<SonyPowerParam>,
+    @SerializedName("version") val version: String = "1.0"
+)
+
+data class SonyPowerResponse(
+    @SerializedName("result") val result: List<Any>? = null,
+    @SerializedName("error") val error: List<Any>? = null
 )

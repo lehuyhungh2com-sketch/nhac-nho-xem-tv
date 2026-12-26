@@ -27,6 +27,10 @@ class PhonePrefs(context: Context) {
         get() = prefs.getString(KEY_GITHUB_REPO, "") ?: ""
         set(value) = prefs.edit().putString(KEY_GITHUB_REPO, value.trim()).apply()
 
+    var sonyPsk: String
+        get() = prefs.getString(KEY_SONY_PSK, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SONY_PSK, value.trim()).apply()
+
     val isPaired: Boolean
         get() = tvIp.isNotBlank() && authToken.isNotBlank()
 
@@ -49,6 +53,7 @@ class PhonePrefs(context: Context) {
         private const val KEY_AUTH_TOKEN = "auth_token"
         private const val KEY_LAST_SCHEDULE = "last_schedule"
         private const val KEY_GITHUB_REPO = "github_repo"
+        private const val KEY_SONY_PSK = "sony_psk"
         const val DEFAULT_PORT = 8686
     }
 }

@@ -105,7 +105,7 @@ fun SleepTimerCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                listOf(15, 20, 30, 45).forEach { minutes ->
+                listOf(5, 15, 20, 30, 45).forEach { minutes ->
                     FilledTonalButton(
                         onClick = { onSetTimer(minutes) },
                         enabled = !isLoading,
@@ -161,7 +161,10 @@ fun RulesSettingsCard(
             OutlinedTextField(
                 value = dailyLimitInput,
                 onValueChange = onDailyLimitChanged,
-                label = { Text("Hạn mức tối đa mỗi ngày (phút)") },
+                label = { Text("Hạn mức cố định mỗi ngày (phút)") },
+                supportingText = {
+                    Text("Tự giữ nguyên cho các ngày sau. Các nút +15/+30/+45/+1 giờ chỉ tính thưởng hôm nay và tự về hạn mức cố định lúc 00:00.")
+                },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
@@ -178,7 +181,7 @@ fun RulesSettingsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                listOf(15, 20, 30, 45, 60).forEach { interval ->
+                listOf(5, 15, 20, 30, 45, 60).forEach { interval ->
                     FilterChip(
                         selected = reminderInterval == interval,
                         onClick = { onReminderIntervalChanged(interval) },

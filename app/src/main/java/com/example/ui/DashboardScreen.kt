@@ -91,6 +91,8 @@ fun DashboardScreen(
     onScheduleChanged: (String) -> Unit,
     onSendMessageClick: () -> Unit,
     onTriggerAlertConfirm: () -> Unit,
+    onSonyPskChanged: (String) -> Unit,
+    onSetSonyPower: (Boolean) -> Unit,
     onGithubRepoChanged: (String) -> Unit,
     onCheckUpdateClick: () -> Unit,
     onDismissFeedback: () -> Unit,
@@ -389,6 +391,23 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
                             )
+                            if (status.bonusMinutes > 0) {
+                                Surface(
+                                    color = SafeGreenContainer,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.status_bonus_breakdown,
+                                            status.baseLimitMinutes,
+                                            status.bonusMinutes
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = OnSafeGreenContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
 
                         LinearProgressIndicator(
@@ -467,6 +486,11 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                        Text(
+                            text = stringResource(R.string.quick_extend_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -668,6 +692,14 @@ fun DashboardScreen(
                     timerRemainingSeconds = status?.timerRemainingSeconds ?: 0L,
                     isLoading = uiState.isActionLoading,
                     onSetTimer = onSetTimer
+                )
+
+                // SONY BRAVIA IP CONTROL POWER CARD
+                SonyPowerControlCard(
+                    sonyPsk = uiState.sonyPsk,
+                    isLoading = uiState.isPowerLoading,
+                    onSonyPskChanged = onSonyPskChanged,
+                    onSetPower = onSetSonyPower
                 )
 
                 // DAILY LIMIT, REMINDER INTERVAL & BEDTIME CARD

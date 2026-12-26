@@ -50,6 +50,7 @@ class PrefsManager(context: Context) {
             prefs.edit()
                 .putString(KEY_DATE_KEY, today)
                 .putInt(KEY_USED_SECONDS, 0)
+                .putInt(KEY_BONUS_MINUTES, 0)
                 .putInt(KEY_LAST_REMINDER_MIN, 0)
                 .putBoolean(KEY_IS_LOCKED, false)
                 .apply()
@@ -65,9 +66,19 @@ class PrefsManager(context: Context) {
     val usedMinutes: Int
         get() = usedSeconds / 60
 
-    var limitMinutes: Int
+    /** Fixed daily default limit (preserved across midnight resets). */
+    var baseLimitMinutes: Int
         get() = prefs.getInt(KEY_LIMIT_MINUTES, DEFAULT_LIMIT_MINUTES)
         set(value) = prefs.edit().putInt(KEY_LIMIT_MINUTES, value.coerceIn(5, 720)).apply()
+
+    /** Temporary extra minutes granted today only (resets to 0 at 00:00). */
+    var bonusMinutes: Int
+        get() = prefs.getInt(KEY_BONUS_MINUTES, 0)
+        set(value) = prefs.edit().putInt(KEY_BONUS_MINUTES, value.coerceIn(0, 720)).apply()
+
+    /** Effective limit for today = baseLimitMinutes + bonusMinutes. */
+    val limitMinutes: Int
+        get() = (baseLimitMinutes + bonusMinutes).coerceAtLeast(5)
 
     val remainingMinutes: Int
         get() = (limitMinutes - usedMinutes).coerceAtLeast(0)
@@ -220,6 +231,7 @@ class PrefsManager(context: Context) {
         private const val KEY_DATE_KEY = "date_key"
         private const val KEY_USED_SECONDS = "used_seconds"
         private const val KEY_LIMIT_MINUTES = "limit_minutes"
+        private const val KEY_BONUS_MINUTES = "bonus_minutes"
         private const val KEY_LAST_REMINDER_MIN = "last_reminder_min"
         private const val KEY_IS_LOCKED = "is_locked"
         private const val KEY_SCHEDULE_TEXT = "schedule_text"

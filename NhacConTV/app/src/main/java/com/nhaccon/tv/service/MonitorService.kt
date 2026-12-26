@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 data class MonitorSnapshot(
     val usedMinutes: Int = 0,
     val limitMinutes: Int = PrefsManager.DEFAULT_LIMIT_MINUTES,
+    val baseLimitMinutes: Int = PrefsManager.DEFAULT_LIMIT_MINUTES,
+    val bonusMinutes: Int = 0,
     val remainingMinutes: Int = PrefsManager.DEFAULT_LIMIT_MINUTES,
     val isLocked: Boolean = false,
     val currentApp: String = "Nhắc Con TV",
@@ -276,6 +278,8 @@ class MonitorService : Service() {
         _snapshot.value = MonitorSnapshot(
             usedMinutes = prefs.usedMinutes,
             limitMinutes = prefs.limitMinutes,
+            baseLimitMinutes = prefs.baseLimitMinutes,
+            bonusMinutes = prefs.bonusMinutes,
             remainingMinutes = prefs.remainingMinutes,
             isLocked = prefs.isLocked,
             currentApp = currentApp,

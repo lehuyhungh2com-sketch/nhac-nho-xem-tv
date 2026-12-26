@@ -352,7 +352,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
-        android:text="v1.1.2 • Bản quyền: Lê Huy Hùng - Trường THCS Lê Hữu Lập (Hậu Lộc - Thanh Hóa). Tel: 0919709286"
+        android:text="v1.2.0 • Bản quyền: Lê Huy Hùng - Trường THCS Lê Hữu Lập (Hậu Lộc - Thanh Hóa). Tel: 0919709286"
         android:textColor="@color/tv_text_secondary"
         android:textSize="12sp"
         app:layout_constraintBottom_toBottomOf="parent"

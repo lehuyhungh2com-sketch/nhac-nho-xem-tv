@@ -88,6 +88,8 @@ class MainActivity : ComponentActivity() {
                                     onScheduleChanged = viewModel::onScheduleChanged,
                                     onSendMessageClick = viewModel::sendMessage,
                                     onTriggerAlertConfirm = viewModel::triggerRedAlert,
+                                    onSonyPskChanged = viewModel::onSonyPskChanged,
+                                    onSetSonyPower = viewModel::setSonyTvPower,
                                     onGithubRepoChanged = viewModel::onGithubRepoChanged,
                                     onCheckUpdateClick = viewModel::checkForUpdates,
                                     onDismissFeedback = viewModel::clearFeedback
