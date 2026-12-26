@@ -109,6 +109,9 @@ class MonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (localServer == null || localServer?.isAlive != true) {
+            startHttpServer()
+        }
         when (intent?.action) {
             ACTION_REFRESH_PAIR -> {
                 prefs.generateNewPairingCode()
