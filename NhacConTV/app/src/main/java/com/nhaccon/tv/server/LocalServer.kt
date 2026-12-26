@@ -26,7 +26,7 @@ data class StatusJson(
     val bedtimeStart: String,
     val bedtimeEnd: String,
     val timerRemainingSeconds: Long,
-    val appVersion: String = APP_VERSION
+    val appVersion: String = LocalServer.APP_VERSION
 )
 
 class LocalServer(
