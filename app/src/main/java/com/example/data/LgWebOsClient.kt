@@ -135,6 +135,38 @@ class LgWebOsClient(
         return socket.send(json.toString())
     }
 
+    fun launchApp(appId: String): Boolean {
+        val socket = activeSocket.get() ?: return false
+        if (!isRegistered) return false
+        val reqId = "launch_${requestCounter.getAndIncrement()}"
+        val payload = JsonObject().apply {
+            addProperty("id", appId)
+        }
+        val json = JsonObject().apply {
+            addProperty("id", reqId)
+            addProperty("type", "request")
+            addProperty("uri", "ssap://system.launcher/launch")
+            add("payload", payload)
+        }
+        return socket.send(json.toString())
+    }
+
+    fun closeApp(appId: String): Boolean {
+        val socket = activeSocket.get() ?: return false
+        if (!isRegistered || appId.isBlank()) return false
+        val reqId = "close_${requestCounter.getAndIncrement()}"
+        val payload = JsonObject().apply {
+            addProperty("id", appId)
+        }
+        val json = JsonObject().apply {
+            addProperty("id", reqId)
+            addProperty("type", "request")
+            addProperty("uri", "ssap://system.launcher/close")
+            add("payload", payload)
+        }
+        return socket.send(json.toString())
+    }
+
     private fun connectAttempt(
         sessionId: Int,
         host: String,
@@ -267,6 +299,20 @@ class LgWebOsClient(
                         ok,
                         if (ok) "Đã gửi lệnh tắt TV LG!" else "TV LG từ chối lệnh tắt nguồn."
                     )
+                } else if (id.startsWith("launch_")) {
+                    val ok = payload?.get("returnValue")?.asBoolean ?: true
+                    callbacks.onCommandResult(
+                        ok,
+                        if (ok) "Đã chuyển ứng dụng trên TV LG." else "TV LG không chuyển được ứng dụng."
+                    )
+                    if (ok) requestForegroundApp()
+                } else if (id.startsWith("close_")) {
+                    val ok = payload?.get("returnValue")?.asBoolean ?: true
+                    callbacks.onCommandResult(
+                        ok,
+                        if (ok) "Đã đóng ứng dụng trên TV LG." else "TV LG từ chối lệnh đóng ứng dụng."
+                    )
+                    if (ok) requestForegroundApp()
                 }
             }
 
@@ -417,6 +463,9 @@ class LgWebOsClient(
     companion object {
         const val PORT_WS = 3000
         const val PORT_WSS = 3001
+        const val APP_LIVE_TV = "com.webos.app.livetv"
+        const val APP_HOME = "com.webos.app.home"
+        const val APP_YOUTUBE = "youtube.leanback.v4"
         private const val REGISTER_ID = "register_0"
 
         fun normalizeHost(raw: String): String {

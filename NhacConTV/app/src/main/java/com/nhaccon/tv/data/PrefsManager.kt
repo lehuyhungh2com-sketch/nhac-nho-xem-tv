@@ -6,6 +6,7 @@ import android.util.Base64
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -24,6 +25,8 @@ class PrefsManager(context: Context) {
         prefs.edit()
             .putString(KEY_PIN_SALT, saltB64)
             .putString(KEY_PIN_HASH, hash)
+            .putInt(KEY_PIN_PAIR_FAILED_ATTEMPTS, 0)
+            .putLong(KEY_PIN_PAIR_LOCK_UNTIL, 0L)
             .apply()
     }
 
@@ -50,6 +53,7 @@ class PrefsManager(context: Context) {
             prefs.edit()
                 .putString(KEY_DATE_KEY, today)
                 .putInt(KEY_USED_SECONDS, 0)
+                .putInt(KEY_YOUTUBE_USED_SECONDS, 0)
                 .putInt(KEY_BONUS_MINUTES, 0)
                 .putInt(KEY_LAST_REMINDER_MIN, 0)
                 .putBoolean(KEY_IS_LOCKED, false)
@@ -66,22 +70,63 @@ class PrefsManager(context: Context) {
     val usedMinutes: Int
         get() = usedSeconds / 60
 
-    /** Fixed daily default limit (preserved across midnight resets). */
+    var youtubeUsedSeconds: Int
+        get() = prefs.getInt(KEY_YOUTUBE_USED_SECONDS, 0)
+        set(value) = prefs.edit().putInt(KEY_YOUTUBE_USED_SECONDS, value.coerceAtLeast(0)).apply()
+
+    val youtubeUsedMinutes: Int
+        get() = youtubeUsedSeconds / 60
+
+    /** Fixed weekday default limit (preserved across midnight resets). */
     var baseLimitMinutes: Int
         get() = prefs.getInt(KEY_LIMIT_MINUTES, DEFAULT_LIMIT_MINUTES)
         set(value) = prefs.edit().putInt(KEY_LIMIT_MINUTES, value.coerceIn(5, 720)).apply()
+
+    /** Optional separate weekend limit (Saturday & Sunday). */
+    var weekendLimitEnabled: Boolean
+        get() = prefs.getBoolean(KEY_WEEKEND_LIMIT_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_WEEKEND_LIMIT_ENABLED, value).apply()
+
+    var weekendLimitMinutes: Int
+        get() = prefs.getInt(KEY_WEEKEND_LIMIT_MINUTES, DEFAULT_WEEKEND_LIMIT_MINUTES)
+        set(value) = prefs.edit().putInt(KEY_WEEKEND_LIMIT_MINUTES, value.coerceIn(5, 720)).apply()
+
+    fun isTodayWeekend(): Boolean {
+        val dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+        return dow == Calendar.SATURDAY || dow == Calendar.SUNDAY
+    }
+
+    val effectiveBaseLimitMinutes: Int
+        get() = if (weekendLimitEnabled && isTodayWeekend()) weekendLimitMinutes else baseLimitMinutes
 
     /** Temporary extra minutes granted today only (resets to 0 at 00:00). */
     var bonusMinutes: Int
         get() = prefs.getInt(KEY_BONUS_MINUTES, 0)
         set(value) = prefs.edit().putInt(KEY_BONUS_MINUTES, value.coerceIn(0, 720)).apply()
 
-    /** Effective limit for today = baseLimitMinutes + bonusMinutes. */
+    /** Effective limit for today = effectiveBaseLimitMinutes + bonusMinutes. */
     val limitMinutes: Int
-        get() = (baseLimitMinutes + bonusMinutes).coerceAtLeast(5)
+        get() = (effectiveBaseLimitMinutes + bonusMinutes).coerceAtLeast(5)
 
     val remainingMinutes: Int
         get() = (limitMinutes - usedMinutes).coerceAtLeast(0)
+
+    /** Separate daily YouTube limit (0 = unlimited). */
+    var youtubeLimitMinutes: Int
+        get() = prefs.getInt(KEY_YOUTUBE_LIMIT_MINUTES, 0)
+        set(value) = prefs.edit().putInt(KEY_YOUTUBE_LIMIT_MINUTES, value.coerceIn(0, 360)).apply()
+
+    /** App keys blocked by parents: e.g. youtube, tiktok, netflix, browser. */
+    var blockedApps: Set<String>
+        get() {
+            val raw = prefs.getString(KEY_BLOCKED_APPS, "") ?: ""
+            if (raw.isBlank()) return emptySet()
+            return raw.split(",").map { it.trim().lowercase(Locale.US) }.filter { it.isNotEmpty() }.toSet()
+        }
+        set(value) {
+            val cleaned = value.map { it.trim().lowercase(Locale.US) }.filter { it.isNotEmpty() }.sorted().joinToString(",")
+            prefs.edit().putString(KEY_BLOCKED_APPS, cleaned).apply()
+        }
 
     var lastReminderMilestone: Int
         get() = prefs.getInt(KEY_LAST_REMINDER_MIN, 0)
@@ -125,12 +170,11 @@ class PrefsManager(context: Context) {
         if (!bedtimeEnabled) return false
         val startMin = parseHhMmToMinutes(bedtimeStart) ?: return false
         val endMin = parseHhMmToMinutes(bedtimeEnd) ?: return false
-        val cal = java.util.Calendar.getInstance()
-        val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        val cal = Calendar.getInstance()
+        val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         return if (startMin <= endMin) {
             nowMin in startMin until endMin
         } else {
-            // Crosses midnight (e.g., 21:30 to 06:00)
             nowMin >= startMin || nowMin < endMin
         }
     }
@@ -198,17 +242,57 @@ class PrefsManager(context: Context) {
             return PairCheckResult.InvalidOrExpired
         }
 
+        val token = issueAuthToken()
+        prefs.edit().putInt(KEY_PAIR_FAILED_ATTEMPTS, 0).apply()
+        generateNewPairingCode()
+        return PairCheckResult.Success(token)
+    }
+
+    /**
+     * Allows parents to re-pair from a phone using their 4-digit parent PIN even if
+     * the TV screen is currently covered by the red alert overlay.
+     */
+    @Synchronized
+    fun validatePinAndIssueToken(inputPin: String): PairCheckResult {
+        if (!hasPin()) {
+            return PairCheckResult.InvalidOrExpired
+        }
+        val now = System.currentTimeMillis()
+        val lockUntil = prefs.getLong(KEY_PIN_PAIR_LOCK_UNTIL, 0L)
+        if (now < lockUntil) {
+            return PairCheckResult.TooManyAttempts
+        }
+        val attempts = prefs.getInt(KEY_PIN_PAIR_FAILED_ATTEMPTS, 0)
+        if (inputPin.length != 4 || !inputPin.all { it.isDigit() } || !verifyPin(inputPin)) {
+            val nextAttempts = attempts + 1
+            val editor = prefs.edit().putInt(KEY_PIN_PAIR_FAILED_ATTEMPTS, nextAttempts)
+            if (nextAttempts >= MAX_PAIR_ATTEMPTS) {
+                editor.putLong(KEY_PIN_PAIR_LOCK_UNTIL, now + PAIRING_TTL_MS)
+                editor.putInt(KEY_PIN_PAIR_FAILED_ATTEMPTS, 0)
+            }
+            editor.apply()
+            return if (nextAttempts >= MAX_PAIR_ATTEMPTS) {
+                PairCheckResult.TooManyAttempts
+            } else {
+                PairCheckResult.InvalidOrExpired
+            }
+        }
+
+        val token = issueAuthToken()
+        prefs.edit()
+            .putInt(KEY_PIN_PAIR_FAILED_ATTEMPTS, 0)
+            .putLong(KEY_PIN_PAIR_LOCK_UNTIL, 0L)
+            .apply()
+        return PairCheckResult.Success(token)
+    }
+
+    private fun issueAuthToken(): String {
         val tokenBytes = ByteArray(32)
         secureRandom.nextBytes(tokenBytes)
         val token = tokenBytes.joinToString("") { "%02x".format(it) }
         val updatedTokens = getAuthTokens().toMutableSet().apply { add(token) }
-        prefs.edit()
-            .putStringSet(KEY_AUTH_TOKENS, updatedTokens)
-            .putInt(KEY_PAIR_FAILED_ATTEMPTS, 0)
-            .apply()
-        // Rotate pairing code immediately after a successful pair for security
-        generateNewPairingCode()
-        return PairCheckResult.Success(token)
+        prefs.edit().putStringSet(KEY_AUTH_TOKENS, updatedTokens).apply()
+        return token
     }
 
     fun isValidToken(token: String?): Boolean {
@@ -230,7 +314,12 @@ class PrefsManager(context: Context) {
         private const val KEY_PIN_HASH = "pin_hash"
         private const val KEY_DATE_KEY = "date_key"
         private const val KEY_USED_SECONDS = "used_seconds"
+        private const val KEY_YOUTUBE_USED_SECONDS = "youtube_used_seconds"
         private const val KEY_LIMIT_MINUTES = "limit_minutes"
+        private const val KEY_WEEKEND_LIMIT_ENABLED = "weekend_limit_enabled"
+        private const val KEY_WEEKEND_LIMIT_MINUTES = "weekend_limit_minutes"
+        private const val KEY_YOUTUBE_LIMIT_MINUTES = "youtube_limit_minutes"
+        private const val KEY_BLOCKED_APPS = "blocked_apps"
         private const val KEY_BONUS_MINUTES = "bonus_minutes"
         private const val KEY_LAST_REMINDER_MIN = "last_reminder_min"
         private const val KEY_IS_LOCKED = "is_locked"
@@ -238,6 +327,8 @@ class PrefsManager(context: Context) {
         private const val KEY_PAIR_CODE = "pair_code"
         private const val KEY_PAIR_EXPIRES_AT = "pair_expires_at"
         private const val KEY_PAIR_FAILED_ATTEMPTS = "pair_failed_attempts"
+        private const val KEY_PIN_PAIR_FAILED_ATTEMPTS = "pin_pair_failed_attempts"
+        private const val KEY_PIN_PAIR_LOCK_UNTIL = "pin_pair_lock_until"
         private const val KEY_AUTH_TOKENS = "auth_tokens"
         private const val KEY_REMINDER_INTERVAL = "reminder_interval_min"
         private const val KEY_BEDTIME_ENABLED = "bedtime_enabled"
@@ -246,6 +337,7 @@ class PrefsManager(context: Context) {
         private const val KEY_TIMER_END_MS = "timer_end_ms"
 
         const val DEFAULT_LIMIT_MINUTES = 120
+        const val DEFAULT_WEEKEND_LIMIT_MINUTES = 150
         const val DEFAULT_REMINDER_INTERVAL = 30
         const val DEFAULT_BEDTIME_START = "21:30"
         const val DEFAULT_BEDTIME_END = "06:00"

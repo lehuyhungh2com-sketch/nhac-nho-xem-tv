@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,20 +22,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,41 +53,38 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.DiscoveredTv
 import com.example.ui.theme.JetBrainsMonoFamily
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConnectScreen(
     uiState: PhoneUiState,
     onIpChanged: (String) -> Unit,
     onPortChanged: (String) -> Unit,
+    onPairMethodChanged: (PairMethod) -> Unit,
     onPairCodeChanged: (String) -> Unit,
+    onPairPinChanged: (String) -> Unit,
+    onScanSonyClick: () -> Unit,
+    onSelectDiscoveredSony: (DiscoveredTv) -> Unit,
     onConnectClick: () -> Unit,
     onGithubRepoChanged: (String) -> Unit,
     onCheckUpdateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scrollState = rememberScrollState()
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.background
-                    )
-                )
-            )
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -131,7 +133,7 @@ fun ConnectScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(176.dp)
                         .clip(RoundedCornerShape(24.dp))
                 ) {
                     Image(
@@ -202,6 +204,56 @@ fun ConnectScreen(
                             )
                         }
 
+                        // Auto-Scan LAN Button
+                        FilledTonalButton(
+                            onClick = onScanSonyClick,
+                            enabled = !uiState.isScanningSony && !uiState.isPairing,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("scan_sony_tv_button")
+                        ) {
+                            if (uiState.isScanningSony) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Đang quét tìm TV Sony trên Wi-Fi…")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Radar,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Tự động quét tìm TV Sony trên Wi-Fi")
+                            }
+                        }
+
+                        AnimatedVisibility(visible = uiState.discoveredSonyTvs.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "Đã tìm thấy TV Sony (bấm để chọn):",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    uiState.discoveredSonyTvs.forEach { tv ->
+                                        SuggestionChip(
+                                            onClick = { onSelectDiscoveredSony(tv) },
+                                            label = { Text("${tv.label} • ${tv.ip}") },
+                                            modifier = Modifier.testTag("discovered_sony_${tv.ip}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = uiState.tvIp,
                             onValueChange = onIpChanged,
@@ -237,26 +289,72 @@ fun ConnectScreen(
                                 .testTag("tv_port_input")
                         )
 
-                        OutlinedTextField(
-                            value = uiState.pairCode,
-                            onValueChange = onPairCodeChanged,
-                            label = { Text(stringResource(R.string.label_pair_code)) },
-                            placeholder = { Text(stringResource(R.string.placeholder_pair_code)) },
-                            leadingIcon = {
-                                Icon(Icons.Rounded.Key, contentDescription = null)
-                            },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                            textStyle = MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = JetBrainsMonoFamily,
-                                letterSpacing = 4.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("pair_code_input")
-                        )
+                        // Pair Method Selector (6-digit TV code vs 4-digit Parent PIN)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = uiState.pairMethod == PairMethod.CODE_6,
+                                onClick = { onPairMethodChanged(PairMethod.CODE_6) },
+                                label = { Text("Mã ghép nối (6 số)") },
+                                modifier = Modifier.testTag("pair_method_code6")
+                            )
+                            FilterChip(
+                                selected = uiState.pairMethod == PairMethod.PIN_4,
+                                onClick = { onPairMethodChanged(PairMethod.PIN_4) },
+                                label = { Text("Mã PIN bố mẹ (4 số)") },
+                                modifier = Modifier.testTag("pair_method_pin4")
+                            )
+                        }
+
+                        if (uiState.pairMethod == PairMethod.CODE_6) {
+                            OutlinedTextField(
+                                value = uiState.pairCode,
+                                onValueChange = onPairCodeChanged,
+                                label = { Text(stringResource(R.string.label_pair_code)) },
+                                placeholder = { Text(stringResource(R.string.placeholder_pair_code)) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Key, contentDescription = null)
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                textStyle = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = JetBrainsMonoFamily,
+                                    letterSpacing = 4.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pair_code_input")
+                            )
+                        } else {
+                            OutlinedTextField(
+                                value = uiState.pairPin,
+                                onValueChange = onPairPinChanged,
+                                label = { Text("Mã PIN bố mẹ trên TV (4 số)") },
+                                placeholder = { Text("••••") },
+                                supportingText = {
+                                    Text("Dùng để ghép nối lại nhanh ngay cả khi TV đang bị khóa đỏ (cần Nhắc Con TV v2.0.0).")
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.Lock, contentDescription = null)
+                                },
+                                visualTransformation = PasswordVisualTransformation(),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                textStyle = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = JetBrainsMonoFamily,
+                                    letterSpacing = 6.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("pair_pin_input")
+                            )
+                        }
 
                         AnimatedVisibility(visible = uiState.connectError != null) {
                             Surface(
@@ -287,19 +385,16 @@ fun ConnectScreen(
                         Button(
                             onClick = onConnectClick,
                             enabled = !uiState.isPairing,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            ),
+                            shape = RoundedCornerShape(16.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
-                                .testTag("connect_button")
+                                .testTag("connect_tv_button")
                         ) {
                             if (uiState.isPairing) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(22.dp),
+                                    strokeWidth = 2.5.dp,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -308,25 +403,20 @@ fun ConnectScreen(
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.CastConnected,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = stringResource(R.string.action_connect),
-                                    style = MaterialTheme.typography.labelLarge
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
                     }
                 }
 
-                // Quick Setup Guide Card
+                // Step-by-step Quick Guide Card
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -334,28 +424,20 @@ fun ConnectScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.hint_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = "Hướng dẫn ghép nối nhanh",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = stringResource(R.string.hint_step_1),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(R.string.hint_step_2),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(R.string.hint_step_3),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "1. Bấm \"Tự động quét tìm TV Sony trên Wi-Fi\" để tự điền IP.\n2. Nhập mã ghép nối 6 số trên màn hình TV, hoặc chọn \"Mã PIN bố mẹ (4 số)\" nếu TV đang khóa.\n3. Đảm bảo điện thoại và TV đang dùng chung một mạng Wi-Fi.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
 
+                // Update Checker Card
                 UpdateCheckerCard(
                     currentVersion = uiState.currentVersion,
                     githubRepo = uiState.githubRepo,
@@ -364,9 +446,10 @@ fun ConnectScreen(
                     onCheckUpdateClick = onCheckUpdateClick
                 )
 
+                // Author Copyright Footer
                 CopyrightFooter()
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }

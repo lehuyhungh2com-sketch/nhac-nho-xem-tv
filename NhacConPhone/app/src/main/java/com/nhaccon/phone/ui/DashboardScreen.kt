@@ -59,7 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +82,10 @@ fun DashboardScreen(
     onAddMinutes: (Int) -> Unit,
     onSetTimer: (Int) -> Unit,
     onDailyLimitChanged: (String) -> Unit,
+    onWeekendLimitEnabledChanged: (Boolean) -> Unit,
+    onWeekendLimitChanged: (String) -> Unit,
+    onYoutubeLimitChanged: (Int) -> Unit,
+    onToggleBlockedApp: (String) -> Unit,
     onReminderIntervalChanged: (Int) -> Unit,
     onBedtimeEnabledChanged: (Boolean) -> Unit,
     onBedtimeStartChanged: (String) -> Unit,
@@ -99,6 +105,7 @@ fun DashboardScreen(
     var showAlertConfirm by remember { mutableStateOf(false) }
     var showDisconnectConfirm by remember { mutableStateOf(false) }
 
+    val scrollState = rememberScrollState()
     val status = uiState.status
     val usedMinutes = status?.usedMinutes ?: 0
     val limitMinutes = (status?.limitMinutes ?: 120).coerceAtLeast(1)
@@ -108,15 +115,16 @@ fun DashboardScreen(
     val animatedProgress by animateFloatAsState(
         targetValue = rawProgress,
         animationSpec = tween(durationMillis = 450),
-        label = "progress"
+        label = "tv_progress"
     )
+    val progressPercent = (rawProgress * 100).toInt()
     val progressColor by animateColorAsState(
         targetValue = when {
             isLocked || rawProgress >= 1f -> MaterialTheme.colorScheme.error
             rawProgress >= 0.8f -> MaterialTheme.colorScheme.tertiary
             else -> MaterialTheme.colorScheme.primary
         },
-        label = "progressColor"
+        label = "progress_color"
     )
 
     val quickMessages = listOf(
@@ -125,475 +133,669 @@ fun DashboardScreen(
         stringResource(R.string.chip_msg_3)
     )
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 600.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 600.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(if (uiState.isConnected) SafeGreen else AlertRed)
-                        )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${uiState.tvIp}:${uiState.tvPort} • " +
-                                if (uiState.isConnected) stringResource(R.string.status_connected)
-                                else stringResource(R.string.status_offline),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (uiState.isConnected) SafeGreen else AlertRed)
+                            )
+                            Text(
+                                text = "${uiState.tvIp}:${uiState.tvPort} • " +
+                                    if (uiState.isConnected) stringResource(R.string.status_connected)
+                                    else stringResource(R.string.status_offline),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onRefreshClick) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_refresh))
-                    }
-                    TextButton(onClick = { showDisconnectConfirm = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.LinkOff,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_disconnect))
-                    }
-                }
-            }
 
-            AnimatedVisibility(visible = uiState.connectionWarning != null) {
-                Surface(
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    shape = RoundedCornerShape(14.dp),
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onRefreshClick,
+                            modifier = Modifier.testTag("refresh_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.action_refresh),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        TextButton(
+                            onClick = { showDisconnectConfirm = true },
+                            modifier = Modifier.testTag("disconnect_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LinkOff,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_disconnect))
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = uiState.connectionWarning != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier
+                                        .padding(top = 2.dp)
+                                        .size(20.dp)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = uiState.connectionWarning.orEmpty(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                    Text(
+                                        text = "Kiểm tra lại IP trên TV (có thể đổi sau khi bật lại) hoặc bấm nút bên dưới để nhập mã ghép nối 6 số mới.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.9f)
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = onRefreshClick,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("retry_connect_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Thử lại")
+                                }
+                                Button(
+                                    onClick = onDisconnectClick,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1.3f)
+                                        .testTag("repair_from_banner_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.LinkOff,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Ghép nối lại")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = uiState.feedbackBanner != null) {
+                    val containerColor = if (uiState.isFeedbackError) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        SafeGreenContainer
+                    }
+                    val contentColor = if (uiState.isFeedbackError) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        OnSafeGreenContainer
+                    }
+                    Surface(
+                        color = containerColor,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = if (uiState.isFeedbackError) {
+                                        Icons.Rounded.ErrorOutline
+                                    } else {
+                                        Icons.Rounded.CheckCircle
+                                    },
+                                    contentDescription = null,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = uiState.feedbackBanner.orEmpty(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = contentColor
+                                )
+                            }
+                            TextButton(onClick = onDismissFeedback) {
+                                Text("Đóng", color = contentColor)
+                            }
+                        }
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("status_hero_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = if (isLocked) {
+                                        listOf(
+                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                                            MaterialTheme.colorScheme.surface
+                                        )
+                                    } else {
+                                        listOf(
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                            MaterialTheme.colorScheme.surface
+                                        )
+                                    }
+                                )
+                            )
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                color = if (isLocked) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.Tv,
+                                        contentDescription = null,
+                                        tint = if (isLocked) {
+                                            MaterialTheme.colorScheme.onError
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        },
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = if (isLocked) {
+                                            stringResource(R.string.status_locked)
+                                        } else {
+                                            stringResource(R.string.status_active)
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isLocked) {
+                                            MaterialTheme.colorScheme.onError
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        },
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = stringResource(R.string.label_usage_percent, progressPercent),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFamily = FontFamily.Monospace
+                                ),
+                                color = progressColor
+                            )
+                        }
+
+                        if (status == null) {
+                            Text(
+                                text = stringResource(R.string.status_waiting_first),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(
+                                    R.string.status_summary,
+                                    usedMinutes,
+                                    formatLimitHours(limitMinutes),
+                                    remainingMinutes
+                                ),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (status.bonusMinutes > 0) {
+                                Surface(
+                                    color = SafeGreenContainer,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.status_bonus_breakdown,
+                                            status.baseLimitMinutes,
+                                            status.bonusMinutes
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = OnSafeGreenContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            color = progressColor,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            strokeCap = StrokeCap.Round,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(14.dp)
+                                .clip(RoundedCornerShape(50))
+                                .testTag("usage_progress_bar")
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val currentAppName = status?.currentApp?.takeIf { it.isNotBlank() } ?: "Màn hình chính"
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(end = 8.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.status_watching_app, currentAppName),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Text(
+                                text = if (uiState.lastUpdatedLabel.isNotBlank()) {
+                                    "Lúc ${uiState.lastUpdatedLabel}"
+                                } else {
+                                    stringResource(R.string.label_last_update)
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            verticalAlignment = Alignment.Top,
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Warning,
+                                imageVector = Icons.Rounded.Schedule,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .size(20.dp)
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = uiState.connectionWarning.orEmpty(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Text(
-                                    text = "Kiểm tra lại IP trên TV (có thể đổi sau khi bật lại) hoặc bấm nút bên dưới để nhập mã ghép nối 6 số mới.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.9f)
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.section_quick_extend),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.quick_extend_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ExtendButton(
+                                label = stringResource(R.string.ext_15),
+                                enabled = !uiState.isActionLoading,
+                                onClick = { onAddMinutes(15) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("extend_15_button")
+                            )
+                            ExtendButton(
+                                label = stringResource(R.string.ext_30),
+                                enabled = !uiState.isActionLoading,
+                                onClick = { onAddMinutes(30) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("extend_30_button")
+                            )
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilledTonalButton(
-                                onClick = onRefreshClick,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Thử lại")
-                            }
-                            Button(
-                                onClick = onDisconnectClick,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1.3f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LinkOff,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Ghép nối lại")
-                            }
+                            ExtendButton(
+                                label = stringResource(R.string.ext_45),
+                                enabled = !uiState.isActionLoading,
+                                onClick = { onAddMinutes(45) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("extend_45_button")
+                            )
+                            ExtendButton(
+                                label = stringResource(R.string.ext_60),
+                                enabled = !uiState.isActionLoading,
+                                onClick = { onAddMinutes(60) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("extend_60_button")
+                            )
                         }
                     }
                 }
-            }
 
-            AnimatedVisibility(visible = uiState.feedbackBanner != null) {
-                val bg = if (uiState.isFeedbackError) MaterialTheme.colorScheme.errorContainer else SafeGreenContainer
-                val fg = if (uiState.isFeedbackError) MaterialTheme.colorScheme.onErrorContainer else OnSafeGreenContainer
-                Surface(
-                    color = bg,
-                    shape = RoundedCornerShape(14.dp),
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = if (uiState.isFeedbackError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                                imageVector = Icons.Rounded.Message,
                                 contentDescription = null,
-                                tint = fg
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Text(text = uiState.feedbackBanner.orEmpty(), color = fg, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        TextButton(onClick = onDismissFeedback) {
-                            Text("Đóng", color = fg)
-                        }
-                    }
-                }
-            }
-
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = if (isLocked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isLocked) Icons.Rounded.Lock else Icons.Rounded.Tv,
-                                    contentDescription = null,
-                                    tint = if (isLocked) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = if (isLocked) stringResource(R.string.status_locked) else stringResource(R.string.status_active),
-                                    color = if (isLocked) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        Text(
-                            text = stringResource(R.string.label_usage_percent, (rawProgress * 100).toInt()),
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            color = progressColor
-                        )
-                    }
-
-                    if (status == null) {
-                        Text(
-                            text = stringResource(R.string.status_waiting_first),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(
-                                R.string.status_summary,
-                                usedMinutes,
-                                formatLimitHours(limitMinutes),
-                                remainingMinutes
-                            ),
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        if (status.bonusMinutes > 0) {
-                            Surface(
-                                color = SafeGreenContainer,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.status_bonus_breakdown,
-                                        status.baseLimitMinutes,
-                                        status.bonusMinutes
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = OnSafeGreenContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
-                        color = progressColor,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        strokeCap = StrokeCap.Round,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(50))
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val currentApp = status?.currentApp?.takeIf { it.isNotBlank() } ?: "Màn hình chính"
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .padding(end = 8.dp)
-                        ) {
                             Text(
-                                text = stringResource(R.string.status_watching_app, currentApp),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = stringResource(R.string.section_message),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        Text(
-                            text = if (uiState.lastUpdatedLabel.isNotBlank()) "Lúc ${uiState.lastUpdatedLabel}" else stringResource(R.string.label_last_update),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            quickMessages.forEachIndexed { index, suggestion ->
+                                SuggestionChip(
+                                    onClick = { onMessageChanged(suggestion) },
+                                    label = {
+                                        Text(
+                                            text = suggestion,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("quick_chip_$index")
+                                )
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = uiState.messageInput,
+                            onValueChange = onMessageChanged,
+                            label = { Text(stringResource(R.string.label_message)) },
+                            placeholder = { Text(stringResource(R.string.placeholder_message)) },
+                            minLines = 2,
+                            maxLines = 4,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("message_input")
                         )
-                    }
-                }
-            }
 
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.section_quick_extend), style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        text = stringResource(R.string.quick_extend_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExtendButton(stringResource(R.string.ext_15), !uiState.isActionLoading, { onAddMinutes(15) }, Modifier.weight(1f))
-                        ExtendButton(stringResource(R.string.ext_30), !uiState.isActionLoading, { onAddMinutes(30) }, Modifier.weight(1f))
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExtendButton(stringResource(R.string.ext_45), !uiState.isActionLoading, { onAddMinutes(45) }, Modifier.weight(1f))
-                        ExtendButton(stringResource(R.string.ext_60), !uiState.isActionLoading, { onAddMinutes(60) }, Modifier.weight(1f))
-                    }
-                }
-            }
+                        OutlinedTextField(
+                            value = uiState.scheduleInput,
+                            onValueChange = onScheduleChanged,
+                            label = { Text(stringResource(R.string.label_schedule)) },
+                            placeholder = { Text(stringResource(R.string.placeholder_schedule)) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("schedule_input")
+                        )
 
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Message, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                        Text(stringResource(R.string.section_message), style = MaterialTheme.typography.titleMedium)
-                    }
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        quickMessages.forEach { text ->
-                            SuggestionChip(
-                                onClick = { onMessageChanged(text) },
-                                label = { Text(text) }
+                        Button(
+                            onClick = onSendMessageClick,
+                            enabled = !uiState.isActionLoading,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("send_message_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.action_send_message),
+                                style = MaterialTheme.typography.labelLarge
                             )
                         }
                     }
-
-                    OutlinedTextField(
-                        value = uiState.messageInput,
-                        onValueChange = onMessageChanged,
-                        label = { Text(stringResource(R.string.label_message)) },
-                        placeholder = { Text(stringResource(R.string.placeholder_message)) },
-                        minLines = 2,
-                        maxLines = 4,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = uiState.scheduleInput,
-                        onValueChange = onScheduleChanged,
-                        label = { Text(stringResource(R.string.label_schedule)) },
-                        placeholder = { Text(stringResource(R.string.placeholder_schedule)) },
-                        leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        onClick = onSendMessageClick,
-                        enabled = !uiState.isActionLoading,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_send_message))
-                    }
                 }
-            }
 
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = stringResource(R.string.section_emergency),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    Text(
-                        text = stringResource(R.string.red_alert_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                    Button(
-                        onClick = { showAlertConfirm = true },
-                        enabled = !uiState.isActionLoading,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(58.dp)
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(Icons.Rounded.Warning, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.action_red_alert),
+                            text = stringResource(R.string.section_emergency),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
                         )
+                        Text(
+                            text = stringResource(R.string.red_alert_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f)
+                        )
+                        Button(
+                            onClick = { showAlertConfirm = true },
+                            enabled = !uiState.isActionLoading,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(58.dp)
+                                .testTag("red_alert_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.action_red_alert),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
+
+                SleepTimerCard(
+                    timerRemainingSeconds = status?.timerRemainingSeconds ?: 0L,
+                    isLoading = uiState.isActionLoading,
+                    onSetTimer = onSetTimer
+                )
+
+                SonyPowerControlCard(
+                    sonyPsk = uiState.sonyPsk,
+                    isLoading = uiState.isPowerLoading,
+                    onSonyPskChanged = onSonyPskChanged,
+                    onSetPower = onSetSonyPower
+                )
+
+                RulesSettingsCard(
+                    dailyLimitInput = uiState.dailyLimitInput,
+                    weekendLimitEnabled = uiState.weekendLimitEnabledDraft,
+                    weekendLimitInput = uiState.weekendLimitInput,
+                    youtubeLimit = uiState.youtubeLimitDraft,
+                    youtubeUsedMinutes = status?.youtubeUsedMinutes ?: 0,
+                    blockedApps = uiState.blockedAppsDraft,
+                    reminderInterval = uiState.reminderIntervalDraft,
+                    bedtimeEnabled = uiState.bedtimeEnabledDraft,
+                    bedtimeStart = uiState.bedtimeStartDraft,
+                    bedtimeEnd = uiState.bedtimeEndDraft,
+                    isLoading = uiState.isActionLoading,
+                    onDailyLimitChanged = onDailyLimitChanged,
+                    onWeekendLimitEnabledChanged = onWeekendLimitEnabledChanged,
+                    onWeekendLimitChanged = onWeekendLimitChanged,
+                    onYoutubeLimitChanged = onYoutubeLimitChanged,
+                    onToggleBlockedApp = onToggleBlockedApp,
+                    onReminderIntervalChanged = onReminderIntervalChanged,
+                    onBedtimeEnabledChanged = onBedtimeEnabledChanged,
+                    onBedtimeStartChanged = onBedtimeStartChanged,
+                    onBedtimeEndChanged = onBedtimeEndChanged,
+                    onSaveClick = onSaveRulesClick
+                )
+
+                UpdateCheckerCard(
+                    currentVersion = uiState.currentVersion,
+                    githubRepo = uiState.githubRepo,
+                    updateState = uiState.updateState,
+                    onGithubRepoChanged = onGithubRepoChanged,
+                    onCheckUpdateClick = onCheckUpdateClick
+                )
+
+                CopyrightFooter()
+
+                Spacer(modifier = Modifier.height(20.dp))
             }
-
-            SleepTimerCard(
-                timerRemainingSeconds = status?.timerRemainingSeconds ?: 0L,
-                isLoading = uiState.isActionLoading,
-                onSetTimer = onSetTimer
-            )
-
-            SonyPowerControlCard(
-                sonyPsk = uiState.sonyPsk,
-                isLoading = uiState.isPowerLoading,
-                onSonyPskChanged = onSonyPskChanged,
-                onSetPower = onSetSonyPower
-            )
-
-            RulesSettingsCard(
-                dailyLimitInput = uiState.dailyLimitInput,
-                reminderInterval = uiState.reminderIntervalDraft,
-                bedtimeEnabled = uiState.bedtimeEnabledDraft,
-                bedtimeStart = uiState.bedtimeStartDraft,
-                bedtimeEnd = uiState.bedtimeEndDraft,
-                isLoading = uiState.isActionLoading,
-                onDailyLimitChanged = onDailyLimitChanged,
-                onReminderIntervalChanged = onReminderIntervalChanged,
-                onBedtimeEnabledChanged = onBedtimeEnabledChanged,
-                onBedtimeStartChanged = onBedtimeStartChanged,
-                onBedtimeEndChanged = onBedtimeEndChanged,
-                onSaveClick = onSaveRulesClick
-            )
-
-            UpdateCheckerCard(
-                currentVersion = uiState.currentVersion,
-                githubRepo = uiState.githubRepo,
-                updateState = uiState.updateState,
-                onGithubRepoChanged = onGithubRepoChanged,
-                onCheckUpdateClick = onCheckUpdateClick
-            )
-
-            CopyrightFooter()
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
     if (showAlertConfirm) {
         AlertDialog(
             onDismissRequest = { showAlertConfirm = false },
-            icon = { Icon(Icons.Rounded.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text(stringResource(R.string.dialog_alert_title)) },
             text = { Text(stringResource(R.string.dialog_alert_body)) },
             confirmButton = {
@@ -602,7 +804,10 @@ fun DashboardScreen(
                         showAlertConfirm = false
                         onTriggerAlertConfirm()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier.testTag("confirm_red_alert_button")
                 ) {
                     Text(stringResource(R.string.dialog_alert_confirm))
                 }
@@ -618,14 +823,22 @@ fun DashboardScreen(
     if (showDisconnectConfirm) {
         AlertDialog(
             onDismissRequest = { showDisconnectConfirm = false },
-            icon = { Icon(Icons.Rounded.LinkOff, contentDescription = null) },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.LinkOff,
+                    contentDescription = null
+                )
+            },
             title = { Text(stringResource(R.string.dialog_disconnect_title)) },
             text = { Text(stringResource(R.string.dialog_disconnect_body)) },
             confirmButton = {
-                Button(onClick = {
-                    showDisconnectConfirm = false
-                    onDisconnectClick()
-                }) {
+                Button(
+                    onClick = {
+                        showDisconnectConfirm = false
+                        onDisconnectClick()
+                    },
+                    modifier = Modifier.testTag("confirm_disconnect_button")
+                ) {
                     Text(stringResource(R.string.dialog_disconnect_confirm))
                 }
             },
@@ -651,18 +864,25 @@ private fun ExtendButton(
         shape = RoundedCornerShape(14.dp),
         modifier = modifier.height(50.dp)
     ) {
-        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
         Spacer(modifier = Modifier.width(4.dp))
-        Text(label)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
 
 private fun formatLimitHours(limitMinutes: Int): String {
-    val h = limitMinutes / 60
-    val m = limitMinutes % 60
+    val hours = limitMinutes / 60
+    val remainder = limitMinutes % 60
     return when {
-        h == 0 -> "$m phút"
-        m == 0 -> "$h giờ"
-        else -> "$h giờ $m phút"
+        hours == 0 -> "$remainder phút"
+        remainder == 0 -> "$hours giờ"
+        else -> "$hours giờ $remainder phút"
     }
 }

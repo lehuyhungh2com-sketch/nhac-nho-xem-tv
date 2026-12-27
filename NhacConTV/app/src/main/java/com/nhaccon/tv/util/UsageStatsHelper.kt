@@ -7,6 +7,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
+import java.util.Locale
+
+data class ForegroundAppInfo(
+    val packageName: String,
+    val label: String
+)
 
 object UsageStatsHelper {
     fun hasUsageStatsPermission(context: Context): Boolean {
@@ -29,12 +35,16 @@ object UsageStatsHelper {
     }
 
     fun getCurrentForegroundAppLabel(context: Context): String {
+        return getCurrentForegroundApp(context).label
+    }
+
+    fun getCurrentForegroundApp(context: Context): ForegroundAppInfo {
         if (!hasUsageStatsPermission(context)) {
-            return "Chưa cấp quyền Usage Stats"
+            return ForegroundAppInfo("", "Chưa cấp quyền Usage Stats")
         }
         val usageStatsManager =
             context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-                ?: return "Không xác định"
+                ?: return ForegroundAppInfo("", "Không xác định")
 
         val endTime = System.currentTimeMillis()
         val startTime = endTime - 5 * 60 * 1000L
@@ -62,7 +72,45 @@ object UsageStatsHelper {
             latestPackage = stats?.maxByOrNull { it.lastTimeUsed }?.packageName
         }
 
-        return latestPackage?.let { resolveAppName(context, it) } ?: "Màn hình chính"
+        val pkg = latestPackage.orEmpty()
+        val label = if (pkg.isNotEmpty()) resolveAppName(context, pkg) else "Màn hình chính"
+        return ForegroundAppInfo(pkg, label)
+    }
+
+    fun isYouTubePackage(packageName: String): Boolean {
+        val lower = packageName.lowercase(Locale.US)
+        return lower.contains("youtube")
+    }
+
+    fun matchesBlockedAppKey(packageName: String, blockedKeys: Set<String>): String? {
+        if (packageName.isBlank() || blockedKeys.isEmpty()) return null
+        val lower = packageName.lowercase(Locale.US)
+        if (lower == "com.nhaccon.tv" || lower.contains("launcher") || lower.contains("tvlauncher")) {
+            return null
+        }
+        for (key in blockedKeys) {
+            val matched = when (key) {
+                "youtube" -> lower.contains("youtube")
+                "tiktok" -> lower.contains("tiktok") || lower.contains("musically") || lower.contains("trill")
+                "netflix" -> lower.contains("netflix")
+                "browser" -> lower.contains("browser") || lower.contains("chrome") || lower.contains("firefox") || lower.contains("tvbro")
+                "fptplay" -> lower.contains("fptplay")
+                "vieon" -> lower.contains("vieon")
+                else -> lower.contains(key)
+            }
+            if (matched) return friendlyBlockedName(key)
+        }
+        return null
+    }
+
+    private fun friendlyBlockedName(key: String): String = when (key) {
+        "youtube" -> "YouTube"
+        "tiktok" -> "TikTok"
+        "netflix" -> "Netflix"
+        "browser" -> "Trình duyệt Web"
+        "fptplay" -> "FPT Play"
+        "vieon" -> "VieON"
+        else -> key
     }
 
     private fun resolveAppName(context: Context, packageName: String): String {

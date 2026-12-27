@@ -1,5 +1,10 @@
 package com.nhaccon.phone.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,16 +32,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Message
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Warning
@@ -70,13 +80,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.nhaccon.phone.R
+import com.nhaccon.phone.data.DiscoveredTv
 import com.nhaccon.phone.data.LgConnectionStatus
 import com.nhaccon.phone.data.PhonePrefs
 import com.nhaccon.phone.ui.theme.AlertRed
@@ -91,13 +105,20 @@ fun LgTvScreen(
     uiState: PhoneUiState,
     onIpChanged: (String) -> Unit,
     onPortModeChanged: (String) -> Unit,
+    onScanLgClick: () -> Unit,
+    onSelectDiscoveredLg: (DiscoveredTv) -> Unit,
     onConnectClick: () -> Unit,
     onDisconnectClick: () -> Unit,
     onForgetClick: () -> Unit,
     onRefreshClick: () -> Unit,
     onResetMinutesClick: () -> Unit,
     onAutoOffChanged: (Boolean) -> Unit,
+    onBedtimeChanged: (Boolean) -> Unit,
+    onBlockYoutubeChanged: (Boolean) -> Unit,
+    onBackgroundGuardChanged: (Boolean) -> Unit,
     onCancelAutoOffClick: () -> Unit,
+    onSwitchToLiveTvClick: () -> Unit,
+    onCloseCurrentAppClick: () -> Unit,
     onMessageChanged: (String) -> Unit,
     onSendMessageClick: () -> Unit,
     onTurnOffLgClick: () -> Unit,
@@ -106,10 +127,17 @@ fun LgTvScreen(
     onDismissFeedback: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var showTurnOffConfirm by remember { mutableStateOf(false) }
     var showTurnOffBothConfirm by remember { mutableStateOf(false) }
     var showForgetConfirm by remember { mutableStateOf(false) }
     var showResetMinutesConfirm by remember { mutableStateOf(false) }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        onBackgroundGuardChanged(true)
+    }
 
     val lg = uiState.lg
     val sonyUsed = uiState.status?.usedMinutes ?: 0
@@ -207,7 +235,10 @@ fun LgTvScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onRefreshClick) {
+                        IconButton(
+                            onClick = onRefreshClick,
+                            modifier = Modifier.testTag("lg_refresh_button")
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = stringResource(R.string.action_refresh),
@@ -215,7 +246,10 @@ fun LgTvScreen(
                             )
                         }
                         if (lg.hasSavedKey) {
-                            IconButton(onClick = { showForgetConfirm = true }) {
+                            IconButton(
+                                onClick = { showForgetConfirm = true },
+                                modifier = Modifier.testTag("lg_forget_button")
+                            ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
                                     contentDescription = stringResource(R.string.lg_action_forget),
@@ -301,25 +335,29 @@ fun LgTvScreen(
                                     tint = MaterialTheme.colorScheme.error
                                 )
                                 Text(
-                                    text = "Đang tự tắt TV LG sau ${lg.autoOffCountdownSeconds} giây do hết hạn mức chung / TV Sony đang khóa!",
+                                    text = "Đang tự tắt TV LG sau ${lg.autoOffCountdownSeconds} giây do hết hạn mức chung / giờ ngủ / TV Sony đang khóa!",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                             }
-                            TextButton(onClick = onCancelAutoOffClick) {
+                            TextButton(
+                                onClick = onCancelAutoOffClick,
+                                modifier = Modifier.testTag("lg_cancel_auto_off_button")
+                            ) {
                                 Text("Hủy", color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
                 }
 
-                // COMBINED 2-TV QUOTA HERO CARD
                 Card(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("lg_shared_quota_card")
                 ) {
                     Column(
                         modifier = Modifier
@@ -359,7 +397,7 @@ fun LgTvScreen(
                             }
                             Text(
                                 text = "${(rawProgress * 100).toInt()}%",
-                                style = MaterialTheme.typography.bodyMedium.copy(
+                                style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = FontFamily.Monospace
                                 ),
                                 color = progressColor,
@@ -386,7 +424,7 @@ fun LgTvScreen(
                             ) {
                                 Text(
                                     text = "TV Sony: $sonyUsed phút",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
@@ -398,7 +436,7 @@ fun LgTvScreen(
                             ) {
                                 Text(
                                     text = "TV LG: ${lg.usedMinutesToday} phút",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
@@ -437,7 +475,10 @@ fun LgTvScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            TextButton(onClick = { showResetMinutesConfirm = true }) {
+                            TextButton(
+                                onClick = { showResetMinutesConfirm = true },
+                                modifier = Modifier.testTag("lg_reset_minutes_button")
+                            ) {
                                 Icon(
                                     imageVector = Icons.Rounded.RestartAlt,
                                     contentDescription = null,
@@ -460,9 +501,65 @@ fun LgTvScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Shield,
+                                        contentDescription = null,
+                                        tint = if (lg.isBackgroundServiceRunning) SafeGreen else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Giám sát TV LG chạy nền",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Text(
+                                    text = if (lg.isBackgroundServiceRunning) {
+                                        "Đang chạy nền: tự đếm phút, hẹn giờ & tự tắt TV LG kể cả khi khóa màn hình điện thoại."
+                                    } else {
+                                        "Bật để điện thoại âm thầm bảo vệ TV LG ngay cả khi tắt màn hình hoặc dùng app khác."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = lg.backgroundGuardEnabled,
+                                onCheckedChange = { wantEnable ->
+                                    if (wantEnable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (!granted) {
+                                            notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            onBackgroundGuardChanged(true)
+                                        }
+                                    } else {
+                                        onBackgroundGuardChanged(wantEnable)
+                                    }
+                                },
+                                modifier = Modifier.testTag("lg_bg_guard_switch")
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.lg_auto_off_title),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -474,13 +571,42 @@ fun LgTvScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Switch(
                                 checked = lg.autoOffEnabled,
-                                onCheckedChange = onAutoOffChanged
+                                onCheckedChange = onAutoOffChanged,
+                                modifier = Modifier.testTag("lg_auto_off_switch")
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Áp dụng giờ đi ngủ cho TV LG",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (uiState.bedtimeEnabledDraft) {
+                                        "Tự cảnh báo & tắt TV LG trong khung ${uiState.bedtimeStartDraft}–${uiState.bedtimeEndDraft}."
+                                    } else {
+                                        "Hãy bật \"Tự động khóa giờ đi ngủ\" ở tab TV Sony để áp dụng cho cả 2 TV."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = lg.bedtimeEnabled,
+                                onCheckedChange = onBedtimeChanged,
+                                modifier = Modifier.testTag("lg_bedtime_switch")
                             )
                         }
                     }
                 }
 
-                // CONNECTION & PAIRING CARD
                 Card(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -513,6 +639,55 @@ fun LgTvScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
+                        FilledTonalButton(
+                            onClick = onScanLgClick,
+                            enabled = !lg.isScanningLg,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("scan_lg_tv_button")
+                        ) {
+                            if (lg.isScanningLg) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Đang quét tìm TV LG trên Wi-Fi…")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Radar,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Tự động quét tìm TV LG trên Wi-Fi")
+                            }
+                        }
+
+                        AnimatedVisibility(visible = lg.discoveredLgTvs.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "Đã tìm thấy TV LG (bấm để chọn):",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    lg.discoveredLgTvs.forEach { tv ->
+                                        SuggestionChip(
+                                            onClick = { onSelectDiscoveredLg(tv) },
+                                            label = { Text("${tv.label} • ${tv.ip}") },
+                                            modifier = Modifier.testTag("discovered_lg_${tv.ip}")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = lg.ip,
                             onValueChange = onIpChanged,
@@ -525,7 +700,9 @@ fun LgTvScreen(
                                 fontFamily = FontFamily.Monospace
                             ),
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("lg_ip_input")
                         )
 
                         FlowRow(
@@ -540,7 +717,8 @@ fun LgTvScreen(
                                 FilterChip(
                                     selected = lg.portMode == mode,
                                     onClick = { onPortModeChanged(mode) },
-                                    label = { Text(label) }
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("lg_port_chip_$mode")
                                 )
                             }
                         }
@@ -607,6 +785,7 @@ fun LgTvScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(50.dp)
+                                    .testTag("lg_connect_button")
                             ) {
                                 if (lg.connectionStatus == LgConnectionStatus.CONNECTING) {
                                     CircularProgressIndicator(
@@ -631,7 +810,9 @@ fun LgTvScreen(
                                 OutlinedButton(
                                     onClick = onDisconnectClick,
                                     shape = RoundedCornerShape(14.dp),
-                                    modifier = Modifier.height(50.dp)
+                                    modifier = Modifier
+                                        .height(50.dp)
+                                        .testTag("lg_disconnect_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.LinkOff,
@@ -646,7 +827,99 @@ fun LgTvScreen(
                     }
                 }
 
-                // SEND TOAST MESSAGE TO LG TV
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Block,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = "Kiểm soát ứng dụng trên TV LG",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Tự động chặn YouTube trên TV LG",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Khi phát hiện cháu mở YouTube, tự đóng và chuyển sang Truyền hình trực tiếp.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = lg.blockYoutube,
+                                onCheckedChange = onBlockYoutubeChanged,
+                                modifier = Modifier.testTag("lg_block_youtube_switch")
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = onCloseCurrentAppClick,
+                                enabled = lg.isConnected,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("lg_close_app_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Đóng App", maxLines = 1, softWrap = false)
+                            }
+                            FilledTonalButton(
+                                onClick = onSwitchToLiveTvClick,
+                                enabled = lg.isConnected,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("lg_live_tv_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LiveTv,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Mở Truyền hình", maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+                }
+
                 Card(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -677,10 +950,11 @@ fun LgTvScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            quickMessages.forEach { suggestion ->
+                            quickMessages.forEachIndexed { idx, suggestion ->
                                 SuggestionChip(
                                     onClick = { onMessageChanged(suggestion) },
-                                    label = { Text(suggestion) }
+                                    label = { Text(suggestion, style = MaterialTheme.typography.labelMedium) },
+                                    modifier = Modifier.testTag("lg_quick_chip_$idx")
                                 )
                             }
                         }
@@ -693,7 +967,9 @@ fun LgTvScreen(
                             minLines = 2,
                             maxLines = 3,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("lg_message_input")
                         )
 
                         Button(
@@ -703,6 +979,7 @@ fun LgTvScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
+                                .testTag("lg_send_message_button")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
@@ -715,7 +992,6 @@ fun LgTvScreen(
                     }
                 }
 
-                // POWER OFF & SLEEP TIMER CARD
                 Card(
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -756,7 +1032,7 @@ fun LgTvScreen(
                                 ) {
                                     Text(
                                         text = String.format(Locale.US, "Tắt sau %02d:%02d", m, s),
-                                        style = MaterialTheme.typography.bodySmall.copy(
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = FontFamily.Monospace
                                         ),
                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -779,6 +1055,7 @@ fun LgTvScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
+                                .testTag("lg_power_off_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PowerSettingsNew,
@@ -800,6 +1077,7 @@ fun LgTvScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp)
+                                    .testTag("power_off_both_tvs_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PowerSettingsNew,
@@ -830,7 +1108,7 @@ fun LgTvScreen(
                             )
                             Text(
                                 text = "Hẹn giờ tự tắt TV LG:",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -843,7 +1121,8 @@ fun LgTvScreen(
                                 FilledTonalButton(
                                     onClick = { onSetSleepTimer(mins) },
                                     enabled = lg.isConnected,
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("lg_timer_${mins}_button")
                                 ) {
                                     Text("$mins phút")
                                 }
@@ -851,7 +1130,8 @@ fun LgTvScreen(
                             if (lg.sleepTimerRemainingSeconds > 0L) {
                                 OutlinedButton(
                                     onClick = { onSetSleepTimer(0) },
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("lg_cancel_timer_button")
                                 ) {
                                     Text("Hủy hẹn giờ")
                                 }
@@ -879,7 +1159,8 @@ fun LgTvScreen(
                         showTurnOffConfirm = false
                         onTurnOffLgClick()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_lg_power_off_button")
                 ) { Text("Tắt TV LG") }
             },
             dismissButton = {
@@ -893,14 +1174,15 @@ fun LgTvScreen(
             onDismissRequest = { showTurnOffBothConfirm = false },
             icon = { Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
             title = { Text("Tắt / Khóa cả 2 TV?") },
-            text = { Text("TV LG sẽ tắt nguồn và TV Sony sẽ tắt nguồn (nếu đã nhập PSK) hoặc khóa Cảnh báo đỏ ngay lập tức.") },
+            text = { Text("Ứng dụng sẽ gửi lệnh tắt TV LG đồng thời tắt nguồn (hoặc bật Cảnh báo đỏ) cho TV Sony.") },
             confirmButton = {
                 Button(
                     onClick = {
                         showTurnOffBothConfirm = false
                         onTurnOffBothClick()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("confirm_both_power_off_button")
                 ) { Text("Thực hiện ngay") }
             },
             dismissButton = {
@@ -912,14 +1194,16 @@ fun LgTvScreen(
     if (showForgetConfirm) {
         AlertDialog(
             onDismissRequest = { showForgetConfirm = false },
-            icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
-            title = { Text("Quên khóa ghép nối TV LG?") },
-            text = { Text("Lần kết nối tới, bạn sẽ cần bấm Chấp nhận lại trên màn hình TV LG.") },
+            title = { Text("Quên TV LG đã ghép nối?") },
+            text = { Text("Khóa ghép nối và chứng chỉ TV LG sẽ bị xóa. Lần sau kết nối lại bạn sẽ cần bấm Chấp nhận trên TV LG.") },
             confirmButton = {
-                Button(onClick = {
-                    showForgetConfirm = false
-                    onForgetClick()
-                }) { Text("Xóa khóa") }
+                Button(
+                    onClick = {
+                        showForgetConfirm = false
+                        onForgetClick()
+                    },
+                    modifier = Modifier.testTag("confirm_lg_forget_button")
+                ) { Text("Xóa ghép nối") }
             },
             dismissButton = {
                 TextButton(onClick = { showForgetConfirm = false }) { Text("Hủy") }
@@ -930,14 +1214,16 @@ fun LgTvScreen(
     if (showResetMinutesConfirm) {
         AlertDialog(
             onDismissRequest = { showResetMinutesConfirm = false },
-            icon = { Icon(Icons.Rounded.RestartAlt, contentDescription = null) },
-            title = { Text("Đặt lại số phút TV LG hôm nay?") },
-            text = { Text("Hữu ích khi bố mẹ tự mở TV LG xem. Số phút xem TV LG hôm nay sẽ trở về 0.") },
+            title = { Text("Đặt lại số phút xem TV LG?") },
+            text = { Text("Số phút xem TV LG hôm nay sẽ trở về 0 (không ảnh hưởng số phút của TV Sony).") },
             confirmButton = {
-                Button(onClick = {
-                    showResetMinutesConfirm = false
-                    onResetMinutesClick()
-                }) { Text("Đặt lại về 0") }
+                Button(
+                    onClick = {
+                        showResetMinutesConfirm = false
+                        onResetMinutesClick()
+                    },
+                    modifier = Modifier.testTag("confirm_lg_reset_minutes_button")
+                ) { Text("Đặt lại") }
             },
             dismissButton = {
                 TextButton(onClick = { showResetMinutesConfirm = false }) { Text("Hủy") }

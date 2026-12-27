@@ -3,6 +3,7 @@ package com.nhaccon.phone.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bedtime
@@ -45,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -83,16 +84,27 @@ fun SleepTimerCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
-                    Text(stringResource(R.string.section_timer), style = MaterialTheme.typography.titleMedium)
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.section_timer),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
                 if (timerRemainingSeconds > 0L) {
                     val m = timerRemainingSeconds / 60L
                     val s = timerRemainingSeconds % 60L
-                    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(50)) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                        shape = RoundedCornerShape(50)
+                    ) {
                         Text(
                             text = String.format(Locale.US, "Còn %02d:%02d", m, s),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             maxLines = 1,
                             softWrap = false,
@@ -101,11 +113,13 @@ fun SleepTimerCard(
                     }
                 }
             }
+
             Text(
                 text = "Đếm ngược tự động đưa TV về màn hình chính và khóa Cảnh báo đỏ (hữu ích khi muốn hẹn tắt YouTube).",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -114,15 +128,21 @@ fun SleepTimerCard(
                     FilledTonalButton(
                         onClick = { onSetTimer(minutes) },
                         enabled = !isLoading,
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text("$minutes phút") }
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("timer_${minutes}_button")
+                    ) {
+                        Text("$minutes phút")
+                    }
                 }
                 if (timerRemainingSeconds > 0L) {
                     OutlinedButton(
                         onClick = { onSetTimer(0) },
                         enabled = !isLoading,
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text(stringResource(R.string.action_cancel_timer)) }
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("cancel_timer_button")
+                    ) {
+                        Text(stringResource(R.string.action_cancel_timer))
+                    }
                 }
             }
         }
@@ -133,18 +153,34 @@ fun SleepTimerCard(
 @Composable
 fun RulesSettingsCard(
     dailyLimitInput: String,
+    weekendLimitEnabled: Boolean,
+    weekendLimitInput: String,
+    youtubeLimit: Int,
+    youtubeUsedMinutes: Int,
+    blockedApps: Set<String>,
     reminderInterval: Int,
     bedtimeEnabled: Boolean,
     bedtimeStart: String,
     bedtimeEnd: String,
     isLoading: Boolean,
     onDailyLimitChanged: (String) -> Unit,
+    onWeekendLimitEnabledChanged: (Boolean) -> Unit,
+    onWeekendLimitChanged: (String) -> Unit,
+    onYoutubeLimitChanged: (Int) -> Unit,
+    onToggleBlockedApp: (String) -> Unit,
     onReminderIntervalChanged: (Int) -> Unit,
     onBedtimeEnabledChanged: (Boolean) -> Unit,
     onBedtimeStartChanged: (String) -> Unit,
     onBedtimeEndChanged: (String) -> Unit,
     onSaveClick: () -> Unit
 ) {
+    val blockableApps = listOf(
+        "youtube" to "YouTube",
+        "tiktok" to "TikTok",
+        "netflix" to "Netflix",
+        "browser" to "Trình duyệt Web"
+    )
+
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -159,29 +195,145 @@ fun RulesSettingsCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Rounded.Bedtime, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.section_rules), style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    imageVector = Icons.Rounded.Bedtime,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = stringResource(R.string.section_rules),
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
 
             OutlinedTextField(
                 value = dailyLimitInput,
                 onValueChange = onDailyLimitChanged,
-                label = { Text("Hạn mức cố định mỗi ngày (phút)") },
+                label = { Text("Hạn mức ngày học T2 – T6 (phút)") },
                 supportingText = {
-                    Text("Tự giữ nguyên cho các ngày sau. Các nút +15/+30/+45/+1 giờ chỉ tính thưởng hôm nay và tự về hạn mức cố định lúc 00:00.")
+                    Text("Tự giữ nguyên hàng ngày (áp dụng chung cho cả TV Sony & TV LG). Các nút +15/+30/+45/+1 giờ chỉ tính thưởng hôm nay.")
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("daily_limit_input")
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Hạn mức riêng Cuối tuần (T7 – CN)",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "Tự động chuyển hạn mức vào Thứ 7 & Chủ nhật",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = weekendLimitEnabled,
+                    onCheckedChange = onWeekendLimitEnabledChanged,
+                    modifier = Modifier.testTag("weekend_limit_switch")
+                )
+            }
+
+            AnimatedVisibility(visible = weekendLimitEnabled) {
+                OutlinedTextField(
+                    value = weekendLimitInput,
+                    onValueChange = onWeekendLimitChanged,
+                    label = { Text("Hạn mức Thứ 7 & Chủ nhật (phút)") },
+                    placeholder = { Text("150") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("weekend_limit_input")
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Giới hạn riêng YouTube (TV Sony):",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (youtubeUsedMinutes > 0) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = "Đã xem ${youtubeUsedMinutes}p",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(0 to "Không giới hạn", 30 to "30 phút", 45 to "45 phút", 60 to "60 phút").forEach { (mins, label) ->
+                    FilterChip(
+                        selected = youtubeLimit == mins,
+                        onClick = { onYoutubeLimitChanged(mins) },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("youtube_limit_chip_$mins")
+                    )
+                }
+            }
+
+            Text(
+                text = "Chặn ứng dụng trên TV Sony (tự thoát về màn hình chính):",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                blockableApps.forEach { (key, label) ->
+                    FilterChip(
+                        selected = blockedApps.contains(key),
+                        onClick = { onToggleBlockedApp(key) },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("block_app_chip_$key")
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Text(
                 text = "Chu kỳ tự động nhắc nhở (nền xanh 15 giây):",
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -190,7 +342,8 @@ fun RulesSettingsCard(
                     FilterChip(
                         selected = reminderInterval == interval,
                         onClick = { onReminderIntervalChanged(interval) },
-                        label = { Text("$interval phút") }
+                        label = { Text("$interval phút") },
+                        modifier = Modifier.testTag("interval_chip_$interval")
                     )
                 }
             }
@@ -203,18 +356,28 @@ fun RulesSettingsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Tự động khóa giờ đi ngủ", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "TV tự khóa trong khung giờ quy định",
+                        text = "Tự động khóa giờ đi ngủ",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "Khóa TV Sony & tự tắt TV LG trong khung giờ quy định",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(checked = bedtimeEnabled, onCheckedChange = onBedtimeEnabledChanged)
+                Switch(
+                    checked = bedtimeEnabled,
+                    onCheckedChange = onBedtimeEnabledChanged,
+                    modifier = Modifier.testTag("bedtime_switch")
+                )
             }
 
             AnimatedVisibility(visible = bedtimeEnabled) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = bedtimeStart,
                         onValueChange = onBedtimeStartChanged,
@@ -223,7 +386,9 @@ fun RulesSettingsCard(
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bedtime_start_input")
                     )
                     OutlinedTextField(
                         value = bedtimeEnd,
@@ -233,7 +398,9 @@ fun RulesSettingsCard(
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("bedtime_end_input")
                     )
                 }
             }
@@ -242,7 +409,10 @@ fun RulesSettingsCard(
                 onClick = onSaveClick,
                 enabled = !isLoading,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(50.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("save_rules_button")
             ) {
                 Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -282,13 +452,24 @@ fun UpdateCheckerCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                    Text(stringResource(R.string.section_update), style = MaterialTheme.typography.titleMedium)
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.section_update),
+                        style = MaterialTheme.typography.titleMedium
+                    )
                 }
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(50)) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(50)
+                ) {
                     Text(
                         text = "v$currentVersion",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         maxLines = 1,
                         softWrap = false,
@@ -305,14 +486,19 @@ fun UpdateCheckerCard(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("github_repo_input")
             )
 
             OutlinedButton(
                 onClick = onCheckUpdateClick,
                 enabled = !updateState.isChecking,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("check_update_button")
             ) {
                 if (updateState.isChecking) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -336,28 +522,54 @@ fun UpdateCheckerCard(
                     updateState.hasNewerVersion -> OnSafeGreenContainer
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
-                Surface(color = bg, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    color = bg,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Icon(
                                 imageVector = if (updateState.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = fg
+                                tint = fg,
+                                modifier = Modifier.size(18.dp)
                             )
-                            Text(updateState.statusMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = fg)
+                            Text(
+                                text = updateState.statusMessage.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = fg
+                            )
                         }
                         if (!updateState.releaseNotes.isNullOrBlank()) {
-                            Text(updateState.releaseNotes, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.9f))
+                            Text(
+                                text = updateState.releaseNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = fg.copy(alpha = 0.9f)
+                            )
                         }
                         if (!updateState.downloadPageUrl.isNullOrBlank()) {
                             Button(
                                 onClick = {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateState.downloadPageUrl)))
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(updateState.downloadPageUrl))
+                                    context.startActivity(intent)
                                 },
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("open_download_button")
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(stringResource(R.string.action_open_download))
                             }

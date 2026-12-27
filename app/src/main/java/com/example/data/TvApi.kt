@@ -16,6 +16,9 @@ interface TvApiService {
     @POST("pair")
     suspend fun pair(@Body request: PairRequest): Response<PairResponse>
 
+    @POST("pair-pin")
+    suspend fun pairWithPin(@Body request: PairPinRequest): Response<PairResponse>
+
     @GET("status")
     suspend fun getStatus(@Header("Authorization") authHeader: String): Response<TvStatusResponse>
 

@@ -16,6 +16,9 @@ interface TvApiService {
     @POST("pair")
     suspend fun pair(@Body request: PairRequest): Response<PairResponse>
 
+    @POST("pair-pin")
+    suspend fun pairWithPin(@Body request: PairPinRequest): Response<PairResponse>
+
     @GET("status")
     suspend fun getStatus(@Header("Authorization") authHeader: String): Response<TvStatusResponse>
 
@@ -79,8 +82,9 @@ object TvApiClient {
 
     fun create(ip: String, port: Int): TvApiService {
         val normalizedIp = normalizeHost(ip)
+        val baseUrl = "http://$normalizedIp:$port/"
         return Retrofit.Builder()
-            .baseUrl("http://$normalizedIp:$port/")
+            .baseUrl(baseUrl)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
@@ -89,8 +93,9 @@ object TvApiClient {
 
     fun createSonyApi(ip: String): SonyBraviaApi {
         val normalizedIp = normalizeHost(ip)
+        val baseUrl = "http://$normalizedIp/"
         return Retrofit.Builder()
-            .baseUrl("http://$normalizedIp/")
+            .baseUrl(baseUrl)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

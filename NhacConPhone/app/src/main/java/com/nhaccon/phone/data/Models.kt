@@ -6,6 +6,10 @@ data class PairRequest(
     @SerializedName("code") val code: String
 )
 
+data class PairPinRequest(
+    @SerializedName("pin") val pin: String
+)
+
 data class PairResponse(
     @SerializedName("token") val token: String?,
     @SerializedName("error") val error: String? = null
@@ -24,7 +28,13 @@ data class TvStatusResponse(
     @SerializedName("bedtimeStart") val bedtimeStart: String = "21:30",
     @SerializedName("bedtimeEnd") val bedtimeEnd: String = "06:00",
     @SerializedName("timerRemainingSeconds") val timerRemainingSeconds: Long = 0L,
-    @SerializedName("appVersion") val appVersion: String = "1.2.0"
+    @SerializedName("isWeekend") val isWeekend: Boolean = false,
+    @SerializedName("weekendLimitEnabled") val weekendLimitEnabled: Boolean = false,
+    @SerializedName("weekendLimitMinutes") val weekendLimitMinutes: Int = 150,
+    @SerializedName("youtubeUsedMinutes") val youtubeUsedMinutes: Int = 0,
+    @SerializedName("youtubeLimitMinutes") val youtubeLimitMinutes: Int = 0,
+    @SerializedName("blockedApps") val blockedApps: List<String> = emptyList(),
+    @SerializedName("appVersion") val appVersion: String = "2.0.0"
 )
 
 data class MessageRequest(
@@ -41,7 +51,11 @@ data class SettingsRequest(
     @SerializedName("reminderIntervalMinutes") val reminderIntervalMinutes: Int? = null,
     @SerializedName("bedtimeEnabled") val bedtimeEnabled: Boolean? = null,
     @SerializedName("bedtimeStart") val bedtimeStart: String? = null,
-    @SerializedName("bedtimeEnd") val bedtimeEnd: String? = null
+    @SerializedName("bedtimeEnd") val bedtimeEnd: String? = null,
+    @SerializedName("weekendLimitEnabled") val weekendLimitEnabled: Boolean? = null,
+    @SerializedName("weekendLimitMinutes") val weekendLimitMinutes: Int? = null,
+    @SerializedName("youtubeLimitMinutes") val youtubeLimitMinutes: Int? = null,
+    @SerializedName("blockedApps") val blockedApps: List<String>? = null
 )
 
 data class TimerRequest(

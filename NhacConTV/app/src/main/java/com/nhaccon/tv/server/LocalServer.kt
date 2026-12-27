@@ -5,13 +5,18 @@ import com.nhaccon.tv.data.PrefsManager
 import fi.iki.elonen.NanoHTTPD
 
 data class PairRequestBody(val code: String? = null)
+data class PairPinRequestBody(val pin: String? = null)
 data class MessageRequestBody(val message: String? = null, val schedule: String? = null)
 data class LimitRequestBody(val limitMinutes: Int? = null, val addMinutes: Int? = null)
 data class SettingsRequestBody(
     val reminderIntervalMinutes: Int? = null,
     val bedtimeEnabled: Boolean? = null,
     val bedtimeStart: String? = null,
-    val bedtimeEnd: String? = null
+    val bedtimeEnd: String? = null,
+    val weekendLimitEnabled: Boolean? = null,
+    val weekendLimitMinutes: Int? = null,
+    val youtubeLimitMinutes: Int? = null,
+    val blockedApps: List<String>? = null
 )
 data class TimerRequestBody(val minutes: Int? = null)
 
@@ -28,6 +33,12 @@ data class StatusJson(
     val bedtimeStart: String,
     val bedtimeEnd: String,
     val timerRemainingSeconds: Long,
+    val isWeekend: Boolean,
+    val weekendLimitEnabled: Boolean,
+    val weekendLimitMinutes: Int,
+    val youtubeUsedMinutes: Int,
+    val youtubeLimitMinutes: Int,
+    val blockedApps: List<String>,
     val appVersion: String = LocalServer.APP_VERSION
 )
 
@@ -49,7 +60,9 @@ class LocalServer(
 
         return try {
             when {
+                method == Method.GET && uri == "/ping" -> handlePing()
                 method == Method.POST && uri == "/pair" -> handlePair(session)
+                method == Method.POST && uri == "/pair-pin" -> handlePairWithPin(session)
                 method == Method.GET && uri == "/status" -> {
                     requireAuth(session) ?: handleStatus()
                 }
@@ -78,6 +91,13 @@ class LocalServer(
         }
     }
 
+    private fun handlePing(): Response {
+        return jsonResponse(
+            Response.Status.OK,
+            mapOf("app" to "NhacConTV", "version" to APP_VERSION)
+        )
+    }
+
     private fun handlePair(session: IHTTPSession): Response {
         val bodyStr = readBody(session)
         val req = gson.fromJson(bodyStr, PairRequestBody::class.java)
@@ -91,12 +111,8 @@ class LocalServer(
                 jsonResponse(Response.Status.OK, mapOf("token" to result.token))
             }
             PrefsManager.PairCheckResult.TooManyAttempts -> {
-                val status429 = object : Response.IStatus {
-                    override fun getRequestStatus(): Int = 429
-                    override fun getDescription(): String = "429 Too Many Requests"
-                }
                 jsonResponse(
-                    status429,
+                    status429(),
                     mapOf("error" to "Nhập sai quá 5 lần. Vui lòng tạo mã mới trên TV.")
                 )
             }
@@ -104,6 +120,32 @@ class LocalServer(
                 jsonResponse(
                     Response.Status.UNAUTHORIZED,
                     mapOf("error" to "Mã ghép nối không đúng hoặc đã hết hạn.")
+                )
+            }
+        }
+    }
+
+    private fun handlePairWithPin(session: IHTTPSession): Response {
+        val bodyStr = readBody(session)
+        val req = gson.fromJson(bodyStr, PairPinRequestBody::class.java)
+        val pin = req?.pin?.trim().orEmpty()
+        if (pin.length != 4 || !pin.all { it.isDigit() }) {
+            return jsonResponse(Response.Status.BAD_REQUEST, mapOf("error" to "Mã PIN bố mẹ phải gồm đúng 4 chữ số"))
+        }
+        return when (val result = prefs.validatePinAndIssueToken(pin)) {
+            is PrefsManager.PairCheckResult.Success -> {
+                jsonResponse(Response.Status.OK, mapOf("token" to result.token))
+            }
+            PrefsManager.PairCheckResult.TooManyAttempts -> {
+                jsonResponse(
+                    status429(),
+                    mapOf("error" to "Nhập sai mã PIN quá 5 lần. Vui lòng thử lại sau 5 phút.")
+                )
+            }
+            PrefsManager.PairCheckResult.InvalidOrExpired -> {
+                jsonResponse(
+                    Response.Status.UNAUTHORIZED,
+                    mapOf("error" to "Mã PIN bố mẹ không đúng hoặc TV chưa thiết lập mã PIN.")
                 )
             }
         }
@@ -123,6 +165,12 @@ class LocalServer(
             bedtimeStart = prefs.bedtimeStart,
             bedtimeEnd = prefs.bedtimeEnd,
             timerRemainingSeconds = prefs.getTimerRemainingSeconds(),
+            isWeekend = prefs.isTodayWeekend(),
+            weekendLimitEnabled = prefs.weekendLimitEnabled,
+            weekendLimitMinutes = prefs.weekendLimitMinutes,
+            youtubeUsedMinutes = prefs.youtubeUsedMinutes,
+            youtubeLimitMinutes = prefs.youtubeLimitMinutes,
+            blockedApps = prefs.blockedApps.sorted(),
             appVersion = APP_VERSION
         )
         return jsonResponse(Response.Status.OK, payload)
@@ -154,13 +202,10 @@ class LocalServer(
         val req = gson.fromJson(bodyStr, LimitRequestBody::class.java)
         when {
             req?.addMinutes != null && req.addMinutes > 0 -> {
-                // Extra minutes granted apply ONLY today and reset to 0 at 00:00
                 prefs.bonusMinutes = prefs.bonusMinutes + req.addMinutes
             }
             req?.limitMinutes != null && req.limitMinutes > 0 -> {
-                // Setting base daily limit persists across midnight resets
                 prefs.baseLimitMinutes = req.limitMinutes
-                // Keep today's bonus cleared when parent explicitly overrides the daily limit
                 if (req.addMinutes == null) {
                     prefs.bonusMinutes = 0
                 }
@@ -186,9 +231,19 @@ class LocalServer(
         req?.bedtimeEnabled?.let { prefs.bedtimeEnabled = it }
         req?.bedtimeStart?.takeIf { isValidHhMm(it) }?.let { prefs.bedtimeStart = it }
         req?.bedtimeEnd?.takeIf { isValidHhMm(it) }?.let { prefs.bedtimeEnd = it }
+        req?.weekendLimitEnabled?.let { prefs.weekendLimitEnabled = it }
+        req?.weekendLimitMinutes?.let {
+            if (it in 5..720) prefs.weekendLimitMinutes = it
+        }
+        req?.youtubeLimitMinutes?.let {
+            if (it in 0..360) prefs.youtubeLimitMinutes = it
+        }
+        req?.blockedApps?.let { list ->
+            prefs.blockedApps = list.toSet()
+        }
 
-        if (!prefs.isCurrentlyBedtime() && prefs.isLocked && prefs.limitMinutes > prefs.usedMinutes && prefs.getTimerRemainingSeconds() == 0L) {
-            // Keep locked only if user manually locked; settings change itself refreshes UI
+        if (prefs.limitMinutes > prefs.usedMinutes && prefs.isLocked && !prefs.isCurrentlyBedtime() && prefs.getTimerRemainingSeconds() == 0L) {
+            prefs.isLocked = false
         }
         onSettingsUpdated()
         return handleStatus()
@@ -218,6 +273,11 @@ class LocalServer(
         return h in 0..23 && m in 0..59
     }
 
+    private fun status429(): Response.IStatus = object : Response.IStatus {
+        override fun getRequestStatus(): Int = 429
+        override fun getDescription(): String = "429 Too Many Requests"
+    }
+
     private fun requireAuth(session: IHTTPSession): Response? {
         val authHeader = session.headers["authorization"] ?: session.headers["Authorization"]
         val token = authHeader?.removePrefix("Bearer ")?.removePrefix("bearer ")?.trim()
@@ -239,6 +299,6 @@ class LocalServer(
 
     companion object {
         const val DEFAULT_PORT = 8686
-        const val APP_VERSION = "1.2.0"
+        const val APP_VERSION = "2.0.0"
     }
 }

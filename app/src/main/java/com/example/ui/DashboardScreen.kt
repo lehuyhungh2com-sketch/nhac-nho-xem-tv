@@ -82,6 +82,10 @@ fun DashboardScreen(
     onAddMinutes: (Int) -> Unit,
     onSetTimer: (Int) -> Unit,
     onDailyLimitChanged: (String) -> Unit,
+    onWeekendLimitEnabledChanged: (Boolean) -> Unit,
+    onWeekendLimitChanged: (String) -> Unit,
+    onYoutubeLimitChanged: (Int) -> Unit,
+    onToggleBlockedApp: (String) -> Unit,
     onReminderIntervalChanged: (Int) -> Unit,
     onBedtimeEnabledChanged: (Boolean) -> Unit,
     onBedtimeStartChanged: (String) -> Unit,
@@ -758,15 +762,24 @@ fun DashboardScreen(
                     onSetPower = onSetSonyPower
                 )
 
-                // DAILY LIMIT, REMINDER INTERVAL & BEDTIME CARD
+                // DAILY LIMIT, WEEKEND, PER-APP & BEDTIME CARD
                 RulesSettingsCard(
                     dailyLimitInput = uiState.dailyLimitInput,
+                    weekendLimitEnabled = uiState.weekendLimitEnabledDraft,
+                    weekendLimitInput = uiState.weekendLimitInput,
+                    youtubeLimit = uiState.youtubeLimitDraft,
+                    youtubeUsedMinutes = status?.youtubeUsedMinutes ?: 0,
+                    blockedApps = uiState.blockedAppsDraft,
                     reminderInterval = uiState.reminderIntervalDraft,
                     bedtimeEnabled = uiState.bedtimeEnabledDraft,
                     bedtimeStart = uiState.bedtimeStartDraft,
                     bedtimeEnd = uiState.bedtimeEndDraft,
                     isLoading = uiState.isActionLoading,
                     onDailyLimitChanged = onDailyLimitChanged,
+                    onWeekendLimitEnabledChanged = onWeekendLimitEnabledChanged,
+                    onWeekendLimitChanged = onWeekendLimitChanged,
+                    onYoutubeLimitChanged = onYoutubeLimitChanged,
+                    onToggleBlockedApp = onToggleBlockedApp,
                     onReminderIntervalChanged = onReminderIntervalChanged,
                     onBedtimeEnabledChanged = onBedtimeEnabledChanged,
                     onBedtimeStartChanged = onBedtimeStartChanged,

@@ -62,6 +62,7 @@ class MonitorService : Service() {
     private var tickJob: Job? = null
     private var isDreaming: Boolean = false
     private var bedtimeUnlockedTodayKey: Boolean = false
+    private var appBlockCooldownUntilMs: Long = 0L
 
     private val dreamReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -185,6 +186,9 @@ class MonitorService : Service() {
                     if (!prefs.isCurrentlyBedtime()) {
                         bedtimeUnlockedTodayKey = false
                     }
+                    if (!prefs.isLocked) {
+                        overlayController.dismissRedAlert()
+                    }
                     pushSnapshot()
                     updateNotification()
                 }
@@ -245,6 +249,38 @@ class MonitorService : Service() {
                 val shouldCount = isScreenOn && !isKeyguardLocked && !isDreaming && !prefs.isLocked
                 if (shouldCount) {
                     prefs.usedSeconds = prefs.usedSeconds + 1
+                    val fg = UsageStatsHelper.getCurrentForegroundApp(this@MonitorService)
+                    val isYoutube = UsageStatsHelper.isYouTubePackage(fg.packageName)
+                    if (isYoutube) {
+                        prefs.youtubeUsedSeconds = prefs.youtubeUsedSeconds + 1
+                    }
+
+                    val nowMs = System.currentTimeMillis()
+                    val blockedName = UsageStatsHelper.matchesBlockedAppKey(fg.packageName, prefs.blockedApps)
+                    if (blockedName != null && nowMs >= appBlockCooldownUntilMs) {
+                        appBlockCooldownUntilMs = nowMs + 16_000L
+                        sendTvToHomeScreen()
+                        overlayController.showReminder(
+                            message = "Bố mẹ đang khóa ứng dụng $blockedName trên TV. Hãy chọn chương trình khác nhé!",
+                            usedMinutes = prefs.usedMinutes,
+                            limitMinutes = prefs.limitMinutes,
+                            scheduleText = prefs.scheduleText.takeIf { it.isNotBlank() }
+                        )
+                    } else if (isYoutube &&
+                        prefs.youtubeLimitMinutes > 0 &&
+                        prefs.youtubeUsedMinutes >= prefs.youtubeLimitMinutes &&
+                        nowMs >= appBlockCooldownUntilMs
+                    ) {
+                        appBlockCooldownUntilMs = nowMs + 16_000L
+                        sendTvToHomeScreen()
+                        overlayController.showReminder(
+                            message = "Con đã xem hết ${prefs.youtubeLimitMinutes} phút YouTube hôm nay! Chuyển sang kênh khác hoặc nghỉ mắt nhé!",
+                            usedMinutes = prefs.usedMinutes,
+                            limitMinutes = prefs.limitMinutes,
+                            scheduleText = prefs.scheduleText.takeIf { it.isNotBlank() }
+                        )
+                    }
+
                     val usedMin = prefs.usedMinutes
                     val limitMin = prefs.limitMinutes
                     val interval = prefs.reminderIntervalMinutes.coerceAtLeast(5)
