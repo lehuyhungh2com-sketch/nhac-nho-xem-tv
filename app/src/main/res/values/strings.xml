@@ -80,7 +80,7 @@
     <string name="placeholder_sony_psk">Nhập mã Pre-Shared Key…</string>
     <string name="cd_show_psk">Hiện mã PSK</string>
     <string name="cd_hide_psk">Ẩn mã PSK</string>
-    <string name="action_sony_power_off">Tắt TV Sony ngay</string>
+    <string name="action_sony_power_off">Tắt TV</string>
     <string name="action_sony_power_on">Bật TV</string>
     <string name="dialog_sony_off_title">Tắt nguồn TV Sony?</string>
     <string name="dialog_sony_off_body">TV sẽ chuyển sang chế độ chờ (standby) ngay lập tức qua mạng Wi-Fi nội bộ.</string>

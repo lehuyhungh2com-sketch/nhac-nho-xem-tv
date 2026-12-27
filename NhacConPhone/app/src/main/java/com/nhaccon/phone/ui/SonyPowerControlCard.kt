@@ -2,10 +2,11 @@ package com.nhaccon.phone.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nhaccon.phone.R
 
@@ -125,13 +127,14 @@ fun SonyPowerControlCard(
                     onClick = { showPowerOffConfirm = true },
                     enabled = !isLoading,
                     shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     ),
                     modifier = Modifier
-                        .weight(1.3f)
-                        .height(50.dp)
+                        .weight(1f)
+                        .heightIn(min = 50.dp)
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
@@ -149,7 +152,10 @@ fun SonyPowerControlCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.action_sony_power_off),
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -157,9 +163,10 @@ fun SonyPowerControlCard(
                     onClick = { onSetPower(true) },
                     enabled = !isLoading,
                     shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
                     modifier = Modifier
-                        .weight(0.9f)
-                        .height(50.dp)
+                        .weight(1f)
+                        .heightIn(min = 50.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Tv,
@@ -167,7 +174,12 @@ fun SonyPowerControlCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_sony_power_on))
+                    Text(
+                        text = stringResource(R.string.action_sony_power_on),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

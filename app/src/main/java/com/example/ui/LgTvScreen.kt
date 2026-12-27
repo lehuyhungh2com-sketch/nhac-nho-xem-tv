@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -651,9 +653,10 @@ fun LgTvScreen(
                             onClick = onScanLgClick,
                             enabled = !lg.isScanningLg,
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("scan_lg_tv_button")
                         ) {
                             if (lg.isScanningLg) {
@@ -790,9 +793,10 @@ fun LgTvScreen(
                                 onClick = onConnectClick,
                                 enabled = lg.connectionStatus != LgConnectionStatus.CONNECTING,
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(50.dp)
+                                    .heightIn(min = 50.dp)
                                     .testTag("lg_connect_button")
                             ) {
                                 if (lg.connectionStatus == LgConnectionStatus.CONNECTING) {
@@ -802,7 +806,7 @@ fun LgTvScreen(
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Đang kết nối…")
+                                    Text("Đang kết nối…", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                 } else {
                                     Icon(
                                         imageVector = Icons.Rounded.CastConnected,
@@ -810,7 +814,12 @@ fun LgTvScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(if (lg.isConnected) "Kết nối lại" else "Kết nối TV LG")
+                                    Text(
+                                        text = if (lg.isConnected) "Kết nối lại" else "Kết nối TV LG",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
 
@@ -818,8 +827,9 @@ fun LgTvScreen(
                                 OutlinedButton(
                                     onClick = onDisconnectClick,
                                     shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     modifier = Modifier
-                                        .height(50.dp)
+                                        .heightIn(min = 50.dp)
                                         .testTag("lg_disconnect_button")
                                 ) {
                                     Icon(
@@ -828,7 +838,7 @@ fun LgTvScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Ngắt")
+                                    Text("Ngắt", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -895,9 +905,10 @@ fun LgTvScreen(
                                 onClick = onCloseCurrentAppClick,
                                 enabled = lg.isConnected,
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("lg_close_app_button")
                             ) {
                                 Icon(
@@ -906,15 +917,16 @@ fun LgTvScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Đóng App", maxLines = 1, softWrap = false)
+                                Text("Đóng App", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                             FilledTonalButton(
                                 onClick = onSwitchToLiveTvClick,
                                 enabled = lg.isConnected,
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("lg_live_tv_button")
                             ) {
                                 Icon(
@@ -923,7 +935,7 @@ fun LgTvScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Mở Truyền hình", maxLines = 1, softWrap = false)
+                                Text("Truyền hình", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -986,9 +998,10 @@ fun LgTvScreen(
                             onClick = onSendMessageClick,
                             enabled = lg.isConnected,
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp)
+                                .heightIn(min = 50.dp)
                                 .testTag("lg_send_message_button")
                         ) {
                             Icon(
@@ -1063,9 +1076,10 @@ fun LgTvScreen(
                                 containerColor = MaterialTheme.colorScheme.error,
                                 contentColor = MaterialTheme.colorScheme.onError
                             ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .heightIn(min = 54.dp)
                                 .testTag("lg_power_off_button")
                         ) {
                             Icon(
@@ -1085,9 +1099,10 @@ fun LgTvScreen(
                                 onClick = { showTurnOffBothConfirm = true },
                                 enabled = lg.isConnected || uiState.isConnected || uiState.sonyPsk.isNotBlank(),
                                 shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .heightIn(min = 50.dp)
                                     .testTag("power_off_both_tvs_button")
                             ) {
                                 Icon(
